@@ -1,5 +1,6 @@
 import { TaskCloudClient } from '../src/cloud-client.js';
 import { eventOnDay, shanghaiTime } from '../src/calendar-view.js';
+import {taskChanges,normalizeTitle} from './task-editor-core.mjs';
 
 const ROOT='/personal-todo-list/';
 const KEY='personal-os-planner-return-v1';
@@ -48,13 +49,12 @@ export function createPlannerBridge(){
   }),partial:!!result.hasMore};
  }
  async function saveTask(t){
-  const due=t.date||null;
   if(t.id){
-   const changes={title:t.title,notes:t.note};
-   if(t.date!==t.originalDate)changes.due=due;
-   await client.updateTask(t.id,changes);return {linked:true};
+   const changes=taskChanges(t);
+   if(Object.keys(changes).length)await client.updateTask(t.id,changes);
+   return {linked:true};
   }
-  const added=await client.createTask({title:t.title,notes:t.note,dueDate:t.date||null,source:'manual',originalIntent:t.title,idempotency_key:t.mutationKey});
+  const added=await client.createTask({title:normalizeTitle(t.title),notes:t.note,dueDate:t.date||null,source:'manual',originalIntent:t.title,idempotency_key:t.mutationKey});
   if(t.goal){try{await client.linkTaskContext(added.id,t.goal)}catch{return {linked:false}}}
   return {linked:true};
  }
