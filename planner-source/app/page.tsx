@@ -1,0 +1,172 @@
+'use client';
+import {useEffect,useRef,useState} from 'react';
+
+type View='calendar'|'tasks'|'goals';
+type IconName='today'|'inbox'|'plans'|'runs'|'logo'|'star'|'plus'|'check'|'calendar'|'more'|'play'|'close'|'clock'|'reset'|'chevron'|'voice'|'edit';
+const drawings:Record<IconName,React.ReactNode> = {
+ star:<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9Z"/>,
+ logo:<><path d="M12 2 22 12 12 22 2 12Z"/><path d="M12 7v10M7 12h10"/></>,
+ today:<><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M8 12h8m-4-4v8"/></>,
+ inbox:<><path d="M4 9 7 4h10l3 5v10H4Z"/><path d="M4 11h5l1 3h4l1-3h5"/></>,
+ plans:<><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1"/></>,
+ runs:<path d="M2.5 12h4l3-7 4.5 14 3-7h5"/>,
+ plus:<path d="M12 5v14M5 12h14"/>,
+ check:<path d="m5 12 4 4L19 6"/>,
+ calendar:<><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M8 3v4m8-4v4M4 10h16"/></>,
+ more:<><circle cx="6" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="18" cy="12" r="1"/></>,
+ play:<path d="m9 5 11 7-11 7Z"/>,
+ close:<path d="m6 6 12 12M18 6 6 18"/>,
+ clock:<><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></>,
+ reset:<path d="M5 9a8 8 0 1 1-.2 6M5 4v5h5"/>,
+ chevron:<path d="m9 5 7 7-7 7"/>,
+ voice:<><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11v1a7 7 0 0 0 14 0v-1m-7 8v3m-3 0h6"/></>,
+ edit:<path d="m5 15-1 5 5-1L20 8l-4-4Zm9-9 4 4"/>,
+};
+function Icon({name,size=21}:{name:IconName,size?:number}) {return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{drawings[name]}</svg>}
+type Task={id:string,title:string,note:string,date:string,time?:string,scheduledDate?:string,projection?:string,originalDate?:string,mutationKey?:string,star?:boolean,done?:boolean,goal?:string};
+type Goal={id:string,title:string,scope:string,note:string,next:string};
+type Entry={id:string,title:string,days:string[],time:string,length:string,projected:boolean};
+type Bridge={session():Promise<boolean>;login():void;tasks():Promise<Task[]>;calendar(from:string,to:string):Promise<{items:Entry[],partial:boolean}>;saveTask(t:Task):Promise<{linked:boolean}>;goals():Promise<Goal[]>;saveGoal(g:Goal):Promise<void>;complete(id:string,on:boolean):Promise<unknown>;star(id:string,on:boolean):void};
+const ROOT='/personal-todo-list/planner/';
+const todayISO=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+const nav:{id:View,label:string,icon:IconName}[]=[{id:'calendar',label:'日历',icon:'calendar'},{id:'tasks',label:'任务',icon:'today'},{id:'goals',label:'长期目标',icon:'plans'}];
+const pad=(i:number)=>String(i).padStart(2,'0');
+const ymd=(d:Date)=>[d.getUTCFullYear(),pad(d.getUTCMonth()+1),pad(d.getUTCDate())].join('-');
+const fmt=(d:string)=>new Date(d+'T12:00:00Z').toLocaleDateString('zh-CN',{month:'long',day:'numeric',weekday:'short',timeZone:'UTC'});
+const plus=(d:string,n:number)=>ymd(new Date(Date.parse(d+'T00:00:00Z')+86400000*n));
+const monthLabel=(d:string)=>Number(d.slice(0,4))+' 年 '+Number(d.slice(5,7))+' 月';
+const blankGoal=():Goal=>({id:'',title:'',scope:'long',note:'',next:''});
+const blankTask=(date:string):Task=>({id:'',title:'',note:'',date,mutationKey:'planner:'+globalThis.crypto.randomUUID()});
+export default function Page(){
+ const [tasks,setTasks]=useState<Task[]>([]),[goals,setGoals]=useState<Goal[]>([]),[events,setEvents]=useState<Entry[]>([]),[view,setView]=useState<View>('calendar');
+ const [today,setToday]=useState(todayISO),[month,setMonth]=useState(()=>todayISO().slice(0,7)),[day,setDay]=useState(todayISO),[span,setSpan]=useState<'week'|'month'>('month');
+ const [filter,setFilter]=useState<'month'|'week'|'star'|'done'|'unscheduled'>('month'),[task,setTask]=useState<Task|null>(null),[goal,setGoal]=useState<Goal|null>(null),[event,setEvent]=useState<Entry|null>(null),[toast,setToast]=useState('');
+ const [status,setStatus]=useState<'checking'|'login'|'ready'|'error'>('checking'),[refreshTick,setRefreshTick]=useState(0),[taskState,setTaskState]=useState(''),[calState,setCalState]=useState(''),[goalState,setGoalState]=useState(''),[busy,setBusy]=useState(false),[fault,setFault]=useState('');
+ const dlg=useRef<HTMLDialogElement>(null),bridge=useRef<Bridge|null>(null),operation=useRef(false),reading=useRef(false),hasTasks=useRef(false),ticket=useRef(0);
+ function requestRefresh(){if(!operation.current)setRefreshTick(n=>n+1)}
+ function reconnect(){bridge.current?.login()}
+ useEffect(()=>{
+  let valid=true;
+  const load=async()=>{
+   let mod;
+   for(let attempt=0;attempt<20;attempt++){
+    if((window as Window & {TASK_SYNC_CONFIG?:unknown}).TASK_SYNC_CONFIG)break;
+    await new Promise(r=>setTimeout(r,120));
+   }
+   mod=await import(/* webpackIgnore: true */ ROOT+'cloud-bridge.mjs');
+   if(!valid)return;
+   bridge.current=mod.createPlannerBridge();
+   const ok=await bridge.current!.session();
+   if(valid)setStatus(ok?'ready':'login');
+  };
+  void load().catch((e:unknown)=>{if(valid){setFault(errText(e));setStatus('error')}});
+  return()=>{valid=false};
+ },[]);
+ useEffect(()=>{
+  if(status!=='ready')return;
+  const refresh=()=>{const now=todayISO();setToday(now);if(document.visibilityState==='visible'&&!dlg.current?.open)requestRefresh()};
+  window.addEventListener('focus',refresh);window.addEventListener('online',refresh);document.addEventListener('visibilitychange',refresh);
+  return()=>{window.removeEventListener('focus',refresh);window.removeEventListener('online',refresh);document.removeEventListener('visibilitychange',refresh)};
+ },[status]);
+ function errText(e:unknown){return e instanceof Error?e.message:'暂时无法连接，请重试。'}
+ function authError(e:unknown){return (e as {status?:number})?.status===401||['GOOGLE_REAUTH_REQUIRED','GOOGLE_TASKS_NOT_CONNECTED'].includes((e as {code?:string})?.code||'')}
+ useEffect(()=>{
+  if(status!=='ready'||!bridge.current)return;
+  const c=bridge.current;
+  let valid=true;const epoch=++ticket.current;reading.current=true;setTaskState('正在读取任务…');
+  void c.tasks().then(rows=>{if(valid&&ticket.current===epoch){setTasks(rows);hasTasks.current=true;setTaskState('任务已同步')}}).catch(e=>{
+   if(!valid||ticket.current!==epoch)return;
+   setTaskState((hasTasks.current?'显示上次同步结果，':'')+'任务未能读取：'+errText(e));
+   if(authError(e)&&!hasTasks.current){setFault(errText(e));setStatus('login')}
+  }).finally(()=>{if(ticket.current===epoch)reading.current=false});
+  return()=>{valid=false};
+ },[status,refreshTick]);
+ useEffect(()=>{
+  if(status!=='ready'||!bridge.current||view!=='goals')return;
+  let valid=true;setGoalState('正在读取备忘…');
+  void bridge.current.goals().then(rows=>{if(valid){setGoals(rows);setGoalState('')}}).catch(e=>{if(valid)setGoalState('暂未读取到目标备忘：'+errText(e))});
+  return()=>{valid=false};
+ },[status,view,refreshTick]);
+ useEffect(()=>{if(!toast)return;const tm=setTimeout(()=>setToast(''),2300);return()=>clearTimeout(tm)},[toast]);
+ useEffect(()=>{const d=dlg.current;if(!d)return;const open=Boolean(task||goal||event);if(open&&!d.open)d.showModal();else if(!open&&d.open)d.close()},[task,goal,event]);
+ useEffect(()=>{const key=(e:KeyboardEvent)=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();if(status==='ready'&&!goal&&!event)setTask(blankTask(view==='calendar'?day:''))}};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key)},[view,day,goal,event,status]);
+ const active=tasks.filter(t=>!t.done);
+ const dateTasks=active.filter(t=>(t.scheduledDate||t.date)===day);
+ const realEvents=events.filter(e=>!e.projected);
+ const dateEvents=realEvents.filter(t=>t.days.includes(day)).sort((a,b)=>a.time.localeCompare(b.time));
+ const dateStart=month+'-01';
+ const mondayShift=(d:string)=>(new Date(d+'T00:00:00Z').getUTCDay()+6)%7;
+ const gridStart=span==='month'?plus(dateStart,-mondayShift(dateStart)):plus(day,-mondayShift(day));
+ const nextMonth=ymd(new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5)),1))).slice(0,7);
+ const monthLength=Number(plus(nextMonth+'-01',-1).slice(-2));
+ const count=span==='month'?Math.ceil((mondayShift(dateStart)+monthLength)/7)*7:7;
+ const dates=Array.from({length:count},(_,i)=>plus(gridStart,i));
+ const from=dates[0],to=dates.at(-1)!;
+ useEffect(()=>{
+  if(status!=='ready'||view!=='calendar'||!bridge.current)return;
+  let valid=true;setCalState('正在读取日历…');setEvents([]);
+  void bridge.current.calendar(from,to).then(r=>{if(valid){setEvents(r.items);setCalState(r.partial?'日程读取达到上限，部分缺失':'Google Calendar 已同步')}}).catch(e=>{if(valid)setCalState('日历未能读取：'+errText(e))});
+  return()=>{valid=false};
+ },[status,view,from,to,refreshTick]);
+ const shown=tasks.filter(t=>filter==='done'?t.done:!t.done&&(filter==='star'?t.star:filter==='unscheduled'?!t.date:!!t.date&&t.date<=plus(today,filter==='week'?6:29)));
+ const groups=Array.from(new Set(shown.map(t=>t.date))).sort((a,b)=>!a?1:!b?-1:a.localeCompare(b));
+ const titles={calendar:'把接下来排清楚。',tasks:'任务清单',goals:'想长期做的事。'};
+ const desc={calendar:'同一张日历，看清日程和到期任务。',tasks:'照着日期往下看，知道这周和接下来一个月要做什么。',goals:'像备忘录一样记下方向；想清楚了，再把下一步变成待办。'};
+ function close(){setTask(null);setGoal(null);setEvent(null);setFault('')}
+ function switchView(v:View){close();setView(v);window.scrollTo({top:0,behavior:'instant'})}
+ async function operate(action:(c:Bridge)=>Promise<string>,closeAfter=true){
+  const c=bridge.current;if(!c||operation.current||status!=='ready')return;
+  operation.current=true;setBusy(true);setFault('');++ticket.current;reading.current=false;
+  try{const message=await action(c);if(closeAfter)close();setToast(message);setRefreshTick(n=>n+1)}
+  catch(e){setFault(errText(e));setToast('未完成：'+errText(e));if(authError(e))setStatus('login')}
+  finally{operation.current=false;setBusy(false)}
+ }
+ function saveTask(e:React.FormEvent){e.preventDefault();if(!task?.title.trim())return;const t={...task,title:task.title.trim()};void operate(async c=>{const r=await c.saveTask(t);return r.linked?'任务已保存到 Google Tasks':'任务已保存，未能建立目标关联，请勿重复创建'})}
+ function saveGoal(e:React.FormEvent){e.preventDefault();if(!goal?.title.trim())return;const g={...goal,title:goal.title.trim()};void operate(async c=>{await c.saveGoal(g);return '目标备忘已保存'})}
+ function step(g:Goal){const old=tasks.find(t=>t.goal===g.id&&!t.done);close();setTask(old?{...old,originalDate:old.date}:{...blankTask(''),title:g.next,goal:g.id})}
+ function toggle(t:Task,key:'star'|'done'){
+  if(key==='star'){try{bridge.current?.star(t.id,!t.star);setTasks(a=>a.map(x=>x.id===t.id?{...x,star:!x.star}:x));setToast(t.star?'已取消本机星标':'已添加本机星标')}catch(e){setToast(errText(e))}}
+  else void operate(async c=>{await c.complete(t.id,!t.done);return t.done?'已恢复待办':'已在 Google Tasks 标记完成'},false);
+ }
+ function selectDate(d:string){setDay(d);setMonth(d.slice(0,7))}
+ function move(n:number){if(span==='week'){selectDate(plus(day,n*7));return}const d=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5))-1+n,1));selectDate(ymd(d))}
+ function taskRow(t:Task){return <div className="task new-task" key={t.id}><button disabled={busy} className={'task-check '+(t.done?'checked':'')} aria-label={(t.done?'恢复：':'完成：')+t.title} onClick={()=>toggle(t,'done')}>{t.done&&<Icon name="check" size={14}/>}</button><button className="task-link" onClick={()=>setTask({...t,originalDate:t.date})}><strong>{t.title}</strong>{t.note&&<span>{t.note}</span>}</button><button className={'icon-button star '+(t.star?'starred':'')} aria-label={(t.star?'取消星标：':'加星标：')+t.title} aria-pressed={!!t.star} onClick={()=>toggle(t,'star')}><Icon name="star" size={20}/></button></div>}
+ return <div className="shell"><aside className="rail">
+  <div className="brand"><div className="mark live-mark"><img src={ROOT+'icon.svg'} alt="" width={44} height={44}/></div><div><strong>Personal OS</strong><small>个人规划工作台</small></div></div>
+  <div className="nav-label">规划空间</div><nav aria-label="主导航">{nav.map(s=><button key={s.id} className={view===s.id?'selected':''} onClick={()=>switchView(s.id)} aria-current={view===s.id?'page':undefined}><Icon name={s.icon}/><span>{s.label}</span></button>)}</nav>
+  <button className="rail-add" disabled={status!=='ready'} onClick={()=>setTask(blankTask(view==='calendar'?day:''))}><Icon name="plus" size={19}/> 记一件事 <kbd>⌘ K</kbd></button>
+  <div className="rail-bottom"><div className="sandbox"><i/>个人规划空间</div><p>Google Calendar · Google Tasks</p><a className="classic-link" href="../index.html">返回旧版</a></div>
+ </aside><div className="workspace">
+  <header className="top"><div className="crumb"><span>Personal OS</span><Icon name="chevron" size={14}/><strong>{nav.find(s=>s.id===view)?.label}</strong></div><div className="top-actions"><span className="preview-tag live-badge"><i/>{status==='ready'?'已登录':'私人工作台'}</span><button className="primary" disabled={status!=='ready'} onClick={()=>view==='goals'?setGoal(blankGoal()):setTask(blankTask(view==='calendar'?day:''))}><Icon name="plus" size={18}/> {view==='goals'?'写个目标':'记一件事'}</button></div></header>
+  <main className="planner-main">
+   <div className="heading planner-heading live-heading"><div><div className="eyebrow">PERSONAL OS <span>/</span> 规划工作台</div><h1>{titles[view]}</h1><p>{desc[view]}</p></div><img className="header-logo" src={ROOT+'icon.svg'} alt="" width={120} height={120}/></div>
+  {status!=='ready'&&<section className="auth-card"><img src={ROOT+'icon.svg'} alt="" width={86} height={86}/><h2>{status==='checking'?'正在连接你的工作台':status==='error'?'暂未连接到工作台':'登录后查看你的日历和任务'}</h2><p>{fault||'复用 Personal OS 原有的 Google 账号，不导入副本。'}</p>{status==='login'&&<button className="primary" onClick={reconnect}>使用原有 Google 登录</button>}{status==='error'&&<a className="primary" href="../index.html">打开既有入口</a>}</section>}
+  {status==='ready'&&<div className="sync-strip" role="status"><span>{taskState}</span>{view==='calendar'&&<span>{calState}</span>}<button className="textbtn" disabled={busy} onClick={requestRefresh}>刷新</button></div>}
+  {status==='ready'&&view==='calendar'&&<div className="calendar-layout">
+   <section className="calendar-card" aria-label="日历">
+    <div className="calendar-toolbar"><div><span className="cal-kicker">规划视图</span><h2>{monthLabel(month)}</h2></div><div className="calendar-controls"><div className="segments" aria-label="日历视图"><button aria-pressed={span==='month'} onClick={()=>setSpan('month')}>月</button><button aria-pressed={span==='week'} onClick={()=>setSpan('week')}>周</button></div><button className="icon-button prev" aria-label="上一段" onClick={()=>move(-1)}><Icon name="chevron" size={19}/></button><button className="icon-button" aria-label="下一段" onClick={()=>move(1)}><Icon name="chevron" size={19}/></button></div></div>
+    <div className="calendar-grid weekday">{['一','二','三','四','五','六','日'].map(d=><span key={d}>周{d}</span>)}</div>
+    <div className={'calendar-grid dates '+(span==='week'?'week-only':'')}>{dates.map(d=>{const e=realEvents.filter(x=>x.days.includes(d)),t=active.filter(x=>(x.scheduledDate||x.date)===d);return <button key={d} aria-label={fmt(d)+', '+e.length+' 个日程，'+t.length+' 个任务'} aria-pressed={day===d} onClick={()=>selectDate(d)} className={(d.slice(0,7)===month?'':'outside ')+(d===today?'anchor':'')}><span className="date-number">{Number(d.slice(-2))}</span><span className="date-tags">{e.length>0&&<i className="e-dot" title="有日程"/>}{t.length>0&&<i className="t-dot" title="有任务"/>}</span></button>})}</div>
+    <div className="legend"><span><i className="e-dot"/>日历日程</span><span><i className="t-dot"/>到期任务</span><button className="textbtn" onClick={()=>selectDate(today)}>回到今天</button></div>
+   </section>
+   <section className="day-panel"><div className="day-panel-head"><span className="cal-kicker">当天安排</span><h2>{fmt(day)}</h2><p>{dateEvents.length} 个日程 · {dateTasks.length} 个待办</p></div>
+    <div className="day-body"><h3><i className="e-dot"/>日程</h3>{dateEvents.length?dateEvents.map(e=><button className="day-event" key={e.id} onClick={()=>setEvent(e)}><time>{e.time}{e.length?'–'+e.length:''}</time><strong>{e.title}</strong><span className="origin">Google 日历</span></button>):<p className="no-line">没有日程。</p>}
+    <h3><i className="t-dot"/>到期任务</h3>{dateTasks.length?dateTasks.map(t=>taskRow(t)):<p className="no-line">没有到期任务。</p>}
+    <button className="subtle" onClick={()=>setTask(blankTask(day))}><Icon name="plus" size={17}/> 给这天加任务</button></div>
+   </section>
+  </div>}
+  {status==='ready'&&view==='tasks'&&<div className="task-area">
+   <div className="task-filters" aria-label="任务筛选">{([['month','接下来 30 天'],['week','接下来 7 天'],['star','星标'],['unscheduled','未定日期'],['done','已完成']] as const).map(([k,l])=><button key={k} aria-pressed={filter===k} onClick={()=>setFilter(k)}>{l}</button>)}</div>
+   <section className="list-panel chrono" aria-label="按日期排列的任务">
+    {groups.length?groups.map(d=><div key={d} className="date-group"><h2>{d===today?'今天':d?fmt(d):'未定日期'}{d===today&&<small>北京时间</small>}</h2>{shown.filter(t=>t.date===d).map(taskRow)}</div>):<div className="empty"><Icon name="today" size={25}/><strong>这里还没有任务</strong><span>新记录随时能放进来。</span></div>}
+   </section></div>}
+  {status==='ready'&&view==='goals'&&<div className="plan-grid goal-grid">{goalState&&<p className="goal-status">{goalState}</p>}{!goalState&&!goals.length&&<div className="plan-card empty-goals"><span className="mini mint"><Icon name="plans"/></span><h2>目标备忘留给你填写</h2><p>可以先写个方向，等下一步清楚了，再变成任务。</p><button className="primary" onClick={()=>setGoal(blankGoal())}>写下第一个目标</button></div>}{goals.map(g=><article className="plan-card goal-card" key={g.id}><div className="goal-meta"><span className="mini mint"><Icon name="plans"/></span><span>{{short:'短期',medium:'中期',long:'长期'}[g.scope]}</span><button className="icon-button" onClick={()=>setGoal(g)} aria-label={'编辑目标：'+g.title}><Icon name="edit" size={18}/></button></div><h2>{g.title}</h2><p className="goal-note">{g.note||'还没有备注。'}</p>{g.next&&<div className="next-step"><span>想做的下一步</span><p>{g.next}</p><button onClick={()=>step(g)}>{tasks.some(t=>t.goal===g.id&&!t.done)?'打开关联任务':'把这一步加入任务'}<Icon name="chevron" size={16}/></button></div>}</article>)}</div>}
+  <footer><span>Personal OS</span><span>·</span><span>北京时间 · 星标保存在当前设备</span><a href="../index.html">返回旧版</a></footer>
+  </main></div>
+ <dialog ref={dlg} onCancel={close} onClick={e=>{if(e.target===dlg.current)close()}} aria-labelledby="dialog-title"><div className="dialog-inner"><button className="icon-button dismiss" aria-label="关闭" onClick={close}><Icon name="close"/></button>
+ {task?<form onSubmit={saveTask}><span className="eyebrow">TASK</span><h2 id="dialog-title">{task.id?'任务详情':'记一件事'}</h2><div className="form-fields"><label>任务名称<input required value={task.title} onChange={e=>setTask({...task,title:e.target.value})} maxLength={120}/></label><label>日期（可留空）<input type="date" value={task.date} onChange={e=>setTask({...task,date:e.target.value})}/></label><label>备注<textarea value={task.note} onChange={e=>setTask({...task,note:e.target.value})} placeholder="还有什么想记的？"/></label></div>{fault&&<p className="form-fault" role="alert">{fault}</p>}<button className="primary wide" disabled={busy} type="submit">保存任务</button></form>:
+ goal?<form onSubmit={saveGoal}><span className="eyebrow">LONG-TERM NOTES</span><h2 id="dialog-title">{goal.id?'编辑目标':'写个长期目标'}</h2><div className="form-fields"><label>目标名称<input required value={goal.title} onChange={e=>setGoal({...goal,title:e.target.value})} maxLength={100}/></label><label>大致时间<select value={goal.scope} onChange={e=>setGoal({...goal,scope:e.target.value})}><option value="short">短期</option><option value="medium">中期</option><option value="long">长期</option></select></label><label>随手记<textarea value={goal.note} onChange={e=>setGoal({...goal,note:e.target.value})}/></label><label>想做的下一步（可留空）<input value={goal.next} onChange={e=>setGoal({...goal,next:e.target.value})} maxLength={120}/></label></div><button type="submit" className="primary wide">保存目标</button></form>:
+ event?<><span className="eyebrow">Google 日历 · 只读示例</span><h2 id="dialog-title">{event.title}</h2><p>{fmt(day)}，{event.time}{event.length?'–'+event.length:''}</p><p>这条日程来自 Google Calendar，不需要另建待办。</p><button className="subtle" onClick={close}>知道了</button></>:
+ null}
+ </div></dialog>{toast&&<div className="toast" role="status"><Icon name="check" size={18}/>{toast}</div>}</div>
+}

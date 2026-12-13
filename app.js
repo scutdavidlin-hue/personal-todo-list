@@ -991,7 +991,7 @@ async function boot() {
     return;
   }
 
-  client.consumeAuthRedirect();
+  const returnedFromGoogle = client.consumeAuthRedirect();
   try {
     currentUser = await client.getUser();
   } catch (error) {
@@ -1010,6 +1010,11 @@ async function boot() {
   try {
     const connection = await client.finalizeGoogleTasksConnection();
     if (connection.connected) showToast(`已连接：${connection.taskListTitle}`);
+    if (returnedFromGoogle && sessionStorage.getItem("personal-os-planner-return-v1") === "1") {
+      sessionStorage.removeItem("personal-os-planner-return-v1");
+      location.replace("./planner/");
+      return;
+    }
   } catch (error) {
     $("#loginMessage").textContent = error.message;
     showToast(error.message, "error");

@@ -1,0 +1,3 @@
+# Personal OS planning UI
+Uses the existing Google Tasks and Google Calendar connection through the original site's public browser client and owner-authenticated endpoints. No new OAuth callbacks, accounts, API scopes or credentials. Real items are fetched at runtime, not part of the deployed assets. Planner-created goals reuse existing owner-restricted goal storage; no seeded goals. The old site remains available.
+Run `npm install && npm run build` in this directory, and `python3 export.py out ../planner`. Deploy only after regression tests; release through the existing GitHub Pages main branch. Rollback: revert the isolated planner release commit and confirm Pages has built, retaining the existing root. No database migrations are required.
