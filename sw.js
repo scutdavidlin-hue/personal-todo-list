@@ -1,4 +1,4 @@
-const CACHE_NAME = "personal-os-shell-planner-20261214-v3";
+const CACHE_NAME = "personal-os-shell-planner-20261214-v4";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -12,14 +12,15 @@ const APP_SHELL = [
   "./src/goals.js",
   "./src/calendar-view.js",
   "./planner/cloud-bridge.mjs",
-  "./planner/icon-192.png",
-  "./planner/icon-512.png",
-  "./planner/apple-touch-icon.png",
-  "./planner/icon.svg",
+  "./planner/icon-192-orbit-v4.png",
+  "./planner/icon-512-orbit-v4.png",
+  "./planner/apple-touch-orbit-v4.png",
+  "./planner/brand-orbit-v4.png",
+  "./planner/favicon-orbit-v4.png",
   "./planner/manifest.webmanifest",
   "./planner/planner-assets/static/chunks/402-b2101d9411ea41a3.js",
   "./planner/planner-assets/static/chunks/app/layout-ce9207181e33e109.js",
-  "./planner/planner-assets/static/chunks/app/page-ef13d4953b10c95c.js",
+  "./planner/planner-assets/static/chunks/app/page-876ad2585fc6a9f1.js",
   "./planner/planner-assets/static/chunks/d1854134-26dc40b955a8be5c.js",
   "./planner/planner-assets/static/chunks/main-app-dff2462b0e285ee1.js",
   "./planner/planner-assets/static/chunks/polyfills-42372ed130431b0a.js",
