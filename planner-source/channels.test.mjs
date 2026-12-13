@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {ME,validate,levels,pathsTo,searchCompany} from './app/channel-core.mjs';
+const node=(id,name,via,company='',status='clue')=>({id,name,via,company,status,role:'',note:''});
+const a=node('a','示例甲',[ME],'','known'), b=node('b','示例乙',['a'],'','known'), c=node('c','示例丙',['b'],'示例科技','ready'), d=node('d','示例丁',[ME],'示例科技');
+const all=[a,b,c,d];assert.equal(validate(all),'');assert.deepEqual([...levels(all).entries()].sort(),[['a',1],['b',2],['c',3],['d',1]]);
+assert.deepEqual(pathsTo(all,'c').map(r=>r.map(n=>n.id)),[['a','b','c']]);
+assert.deepEqual(searchCompany(all,'示例科技').map(r=>r.map(n=>n.id)),[['d'],['a','b','c']]);
+assert.deepEqual(searchCompany(all,'不存在的企业'),[]);
+assert.match(validate([...all,node('e','第四层',['c'])]),/1–3/);
+assert.match(validate([{...a,via:['c']},b,c,d]),/绕回/);
+assert.match(validate([a,{...b,via:['missing']}]),/不完整/);
+const mult=[a,b,{...c,via:['b','d']},d];assert.equal(validate(mult),'');
+assert.deepEqual(pathsTo(mult,'c').map(r=>r.map(n=>n.id)),[['d','c'],['a','b','c']]);
+assert.match(validate([a,c,d]),/不完整/);
+console.log('PASS: 1/2/3 layers, multiple enterprise routes, shortest first, missing target, cycle/depth/dangling-edge guards');

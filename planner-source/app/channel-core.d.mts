@@ -1,0 +1,10 @@
+export type Stage='clue'|'known'|'ready';
+export type Person={id:string;name:string;company:string;role:string;note:string;status:Stage;via:string[]};
+export const ME:string;
+export const MAX_PEOPLE:number;
+export const stages:Record<Stage,string>;
+export function canonical(value:unknown):string;
+export function pathsTo(nodes:Person[],id:string,limit?:number):Person[][];
+export function levels(nodes:Person[]):Map<string,number>;
+export function validate(nodes:unknown):string;
+export function searchCompany(nodes:Person[],query:string,selected?:string):Person[][];

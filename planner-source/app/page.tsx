@@ -1,9 +1,11 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
+import Channels from './Channels';
 
-type View='calendar'|'tasks'|'goals';
-type IconName='today'|'inbox'|'plans'|'runs'|'logo'|'star'|'plus'|'check'|'calendar'|'more'|'play'|'close'|'clock'|'reset'|'chevron'|'voice'|'edit';
+type View='calendar'|'tasks'|'goals'|'channels';
+type IconName='today'|'inbox'|'plans'|'runs'|'logo'|'star'|'plus'|'check'|'calendar'|'more'|'play'|'close'|'clock'|'reset'|'chevron'|'voice'|'edit'|'channel';
 const drawings:Record<IconName,React.ReactNode> = {
+ channel:<><circle cx="5" cy="12" r="2.5"/><circle cx="18.5" cy="5.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/><path d="m7.3 11 8.9-4.5m-8.9 6.5 8.9 4.5"/></>,
  star:<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9Z"/>,
  logo:<><path d="M12 2 22 12 12 22 2 12Z"/><path d="M12 7v10M7 12h10"/></>,
  today:<><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M8 12h8m-4-4v8"/></>,
@@ -26,10 +28,10 @@ function Icon({name,size=21}:{name:IconName,size?:number}) {return <svg width={s
 type Task={id:string,title:string,note:string,date:string,time?:string,scheduledDate?:string,projection?:string,originalDate?:string,mutationKey?:string,star?:boolean,done?:boolean,goal?:string};
 type Goal={id:string,title:string,scope:string,note:string,next:string};
 type Entry={id:string,title:string,days:string[],time:string,length:string,projected:boolean};
-type Bridge={session():Promise<boolean>;login():void;tasks():Promise<Task[]>;calendar(from:string,to:string):Promise<{items:Entry[],partial:boolean}>;saveTask(t:Task):Promise<{linked:boolean}>;goals():Promise<Goal[]>;saveGoal(g:Goal):Promise<void>;complete(id:string,on:boolean):Promise<unknown>;star(id:string,on:boolean):void};
+type Bridge={session():Promise<boolean>;account():string;login():void;tasks():Promise<Task[]>;calendar(from:string,to:string):Promise<{items:Entry[],partial:boolean}>;saveTask(t:Task):Promise<{linked:boolean}>;goals():Promise<Goal[]>;saveGoal(g:Goal):Promise<void>;complete(id:string,on:boolean):Promise<unknown>;star(id:string,on:boolean):void};
 const ROOT='/personal-todo-list/planner/';
 const todayISO=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-const nav:{id:View,label:string,icon:IconName}[]=[{id:'calendar',label:'日历',icon:'calendar'},{id:'tasks',label:'任务',icon:'today'},{id:'goals',label:'长期目标',icon:'plans'}];
+const nav:{id:View,label:string,icon:IconName}[]=[{id:'calendar',label:'日历',icon:'calendar'},{id:'tasks',label:'任务',icon:'today'},{id:'goals',label:'长期目标',icon:'plans'},{id:'channels',label:'渠道',icon:'channel'}];
 const pad=(i:number)=>String(i).padStart(2,'0');
 const ymd=(d:Date)=>[d.getUTCFullYear(),pad(d.getUTCMonth()+1),pad(d.getUTCDate())].join('-');
 const fmt=(d:string)=>new Date(d+'T12:00:00Z').toLocaleDateString('zh-CN',{month:'long',day:'numeric',weekday:'short',timeZone:'UTC'});
@@ -98,7 +100,7 @@ export default function Page(){
  },[status,view,refreshTick]);
  useEffect(()=>{if(!toast)return;const tm=setTimeout(()=>setToast(''),2300);return()=>clearTimeout(tm)},[toast]);
  useEffect(()=>{const d=dlg.current;if(!d)return;const open=Boolean(task||goal||event);if(open&&!d.open)d.showModal();else if(!open&&d.open)d.close()},[task,goal,event]);
- useEffect(()=>{const key=(e:KeyboardEvent)=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();if(status==='ready'&&!goal&&!event)setTask(blankTask(view==='calendar'?day:''))}};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key)},[view,day,goal,event,status]);
+ useEffect(()=>{const key=(e:KeyboardEvent)=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();if(status==='ready'&&view!=='channels'&&!goal&&!event)setTask(blankTask(view==='calendar'?day:''))}};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key)},[view,day,goal,event,status]);
  const active=tasks.filter(t=>!t.done);
  const dateTasks=active.filter(t=>(t.scheduledDate||t.date)===day);
  const realEvents=events.filter(e=>!e.projected);
@@ -119,8 +121,8 @@ export default function Page(){
  },[status,view,from,to,refreshTick]);
  const shown=tasks.filter(t=>filter==='done'?t.done:!t.done&&(filter==='star'?t.star:filter==='unscheduled'?!t.date:!!t.date&&t.date<=plus(today,filter==='week'?6:29)));
  const groups=Array.from(new Set(shown.map(t=>t.date))).sort((a,b)=>!a?1:!b?-1:a.localeCompare(b));
- const titles={calendar:'把接下来排清楚。',tasks:'任务清单',goals:'想长期做的事。'};
- const desc={calendar:'同一张日历，看清日程和到期任务。',tasks:'照着日期往下看，知道这周和接下来一个月要做什么。',goals:'像备忘录一样记下方向；想清楚了，再把下一步变成待办。'};
+ const titles={calendar:'把接下来排清楚。',tasks:'任务清单',goals:'想长期做的事。',channels:'人到企业，路径看得见。'};
+ const desc={calendar:'同一张日历，看清日程和到期任务。',tasks:'照着日期往下看，知道这周和接下来一个月要做什么。',goals:'像备忘录一样记下方向；想清楚了，再把下一步变成待办。',channels:'记录一层到三层关系，按企业查从谁开始。'};
  function close(){setTask(null);setGoal(null);setEvent(null);setFault('')}
  function switchView(v:View){close();setView(v);window.scrollTo({top:0,behavior:'instant'})}
  async function operate(action:(c:Bridge)=>Promise<string>,closeAfter=true){
@@ -141,16 +143,16 @@ export default function Page(){
  function move(n:number){if(span==='week'){selectDate(plus(day,n*7));return}const d=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5))-1+n,1));selectDate(ymd(d))}
  function taskRow(t:Task){return <div className="task new-task" key={t.id}><button disabled={busy} className={'task-check '+(t.done?'checked':'')} aria-label={(t.done?'恢复：':'完成：')+t.title} onClick={()=>toggle(t,'done')}>{t.done&&<Icon name="check" size={14}/>}</button><button className="task-link" onClick={()=>setTask({...t,originalDate:t.date})}><strong>{t.title}</strong>{t.note&&<span>{t.note}</span>}</button><button className={'icon-button star '+(t.star?'starred':'')} aria-label={(t.star?'取消星标：':'加星标：')+t.title} aria-pressed={!!t.star} onClick={()=>toggle(t,'star')}><Icon name="star" size={20}/></button></div>}
  return <div className="shell"><aside className="rail">
-  <div className="brand"><div className="mark live-mark"><img src={ROOT+'icon.svg'} alt="" width={44} height={44}/></div><div><strong>Personal OS</strong><small>个人规划工作台</small></div></div>
+  <div className="brand"><div className="mark live-mark"><img src={ROOT+'icon.svg?v=brand3'} alt="" width={44} height={44}/></div><div><strong>Personal OS</strong><small>个人规划工作台</small></div></div>
   <div className="nav-label">规划空间</div><nav aria-label="主导航">{nav.map(s=><button key={s.id} className={view===s.id?'selected':''} onClick={()=>switchView(s.id)} aria-current={view===s.id?'page':undefined}><Icon name={s.icon}/><span>{s.label}</span></button>)}</nav>
   <button className="rail-add" disabled={status!=='ready'} onClick={()=>setTask(blankTask(view==='calendar'?day:''))}><Icon name="plus" size={19}/> 记一件事 <kbd>⌘ K</kbd></button>
   <div className="rail-bottom"><div className="sandbox"><i/>个人规划空间</div><p>Google Calendar · Google Tasks</p></div>
  </aside><div className="workspace">
-  <header className="top"><div className="crumb"><span>Personal OS</span><Icon name="chevron" size={14}/><strong>{nav.find(s=>s.id===view)?.label}</strong></div><div className="top-actions"><span className="preview-tag live-badge"><i/>{status==='ready'?'已登录':'私人工作台'}</span><button className="primary" disabled={status!=='ready'} onClick={()=>view==='goals'?setGoal(blankGoal()):setTask(blankTask(view==='calendar'?day:''))}><Icon name="plus" size={18}/> {view==='goals'?'写个目标':'记一件事'}</button></div></header>
+  <header className="top"><div className="crumb"><span>Personal OS</span><Icon name="chevron" size={14}/><strong>{nav.find(s=>s.id===view)?.label}</strong></div><div className="top-actions"><span className="preview-tag live-badge"><i/>{status==='ready'?'已登录':'私人工作台'}</span>{view!=='channels'&&<button className="primary" disabled={status!=='ready'} onClick={()=>view==='goals'?setGoal(blankGoal()):setTask(blankTask(view==='calendar'?day:''))}><Icon name="plus" size={18}/> {view==='goals'?'写个目标':'记一件事'}</button>}</div></header>
   <main className="planner-main">
-   <div className="heading planner-heading live-heading"><div><div className="eyebrow">PERSONAL OS <span>/</span> 规划工作台</div><h1>{titles[view]}</h1><p>{desc[view]}</p></div><img className="header-logo" src={ROOT+'icon.svg'} alt="" width={120} height={120}/></div>
-  {status!=='ready'&&<section className="auth-card"><img src={ROOT+'icon.svg'} alt="" width={86} height={86}/><h2>{status==='checking'?'正在连接你的工作台':status==='error'?'暂未连接到工作台':'登录后查看你的日历和任务'}</h2><p>{fault||'复用 Personal OS 原有的 Google 账号，不导入副本。'}</p>{status==='login'&&<button className="primary" onClick={reconnect}>使用原有 Google 登录</button>}{status==='error'&&<button className="primary" onClick={()=>window.location.reload()}>重试连接</button>}</section>}
-  {status==='ready'&&<div className="sync-strip" role="status"><span>{taskState}</span>{view==='calendar'&&<span>{calState}</span>}<button className="textbtn" disabled={busy} onClick={requestRefresh}>刷新</button></div>}
+   <div className="heading planner-heading live-heading"><div><div className="eyebrow">PERSONAL OS <span>/</span> 规划工作台</div><h1>{titles[view]}</h1><p>{desc[view]}</p></div><div className="hero-art"><img className="header-logo" src={ROOT+'icon.svg?v=brand3'} alt="" width={120} height={120}/></div></div>
+  {status!=='ready'&&<section className="auth-card"><img src={ROOT+'icon.svg?v=brand3'} alt="" width={86} height={86}/><h2>{status==='checking'?'正在连接你的工作台':status==='error'?'暂未连接到工作台':'登录后查看你的日历和任务'}</h2><p>{fault||'复用 Personal OS 原有的 Google 账号，不导入副本。'}</p>{status==='login'&&<button className="primary" onClick={reconnect}>使用原有 Google 登录</button>}{status==='error'&&<button className="primary" onClick={()=>window.location.reload()}>重试连接</button>}</section>}
+  {status==='ready'&&view!=='channels'&&<div className="sync-strip" role="status"><span>{taskState}</span>{view==='calendar'&&<span>{calState}</span>}<button className="textbtn" disabled={busy} onClick={requestRefresh}>刷新</button></div>}
   {status==='ready'&&view==='calendar'&&<div className="calendar-layout">
    <section className="calendar-card" aria-label="日历">
     <div className="calendar-toolbar"><div><span className="cal-kicker">规划视图</span><h2>{monthLabel(month)}</h2></div><div className="calendar-controls"><div className="segments" aria-label="日历视图"><button aria-pressed={span==='month'} onClick={()=>setSpan('month')}>月</button><button aria-pressed={span==='week'} onClick={()=>setSpan('week')}>周</button></div><button className="icon-button prev" aria-label="上一段" onClick={()=>move(-1)}><Icon name="chevron" size={19}/></button><button className="icon-button" aria-label="下一段" onClick={()=>move(1)}><Icon name="chevron" size={19}/></button></div></div>
@@ -170,6 +172,7 @@ export default function Page(){
     {groups.length?groups.map(d=><div key={d} className="date-group"><h2>{d===today?'今天':d?fmt(d):'未定日期'}{d===today&&<small>北京时间</small>}</h2>{shown.filter(t=>t.date===d).map(taskRow)}</div>):<div className="empty"><Icon name="today" size={25}/><strong>这里还没有任务</strong><span>新记录随时能放进来。</span></div>}
    </section></div>}
   {status==='ready'&&view==='goals'&&<div className="plan-grid goal-grid">{goalState&&<p className="goal-status">{goalState}</p>}{!goalState&&!goals.length&&<div className="plan-card empty-goals"><span className="mini mint"><Icon name="plans"/></span><h2>目标备忘留给你填写</h2><p>可以先写个方向，等下一步清楚了，再变成任务。</p><button className="primary" onClick={()=>setGoal(blankGoal())}>写下第一个目标</button></div>}{goals.map(g=><article className="plan-card goal-card" key={g.id}><div className="goal-meta"><span className="mini mint"><Icon name="plans"/></span><span>{{short:'短期',medium:'中期',long:'长期'}[g.scope]}</span><button className="icon-button" onClick={()=>setGoal(g)} aria-label={'编辑目标：'+g.title}><Icon name="edit" size={18}/></button></div><h2>{g.title}</h2><p className="goal-note">{g.note||'还没有备注。'}</p>{g.next&&<div className="next-step"><span>想做的下一步</span><p>{g.next}</p><button onClick={()=>step(g)}>{tasks.some(t=>t.goal===g.id&&!t.done)?'打开关联任务':'把这一步加入任务'}<Icon name="chevron" size={16}/></button></div>}</article>)}</div>}
+  {status==='ready'&&view==='channels'&&bridge.current?.account()&&<Channels key={bridge.current.account()} account={bridge.current.account()}/>}
   <footer><span>Personal OS</span><span>·</span><span>北京时间 · 星标保存在当前设备</span></footer>
   </main></div>
  <dialog ref={dlg} onCancel={close} onClick={e=>{if(e.target===dlg.current)close()}} aria-labelledby="dialog-title"><div className="dialog-inner"><button className="icon-button dismiss" aria-label="关闭" onClick={close}><Icon name="close"/></button>
