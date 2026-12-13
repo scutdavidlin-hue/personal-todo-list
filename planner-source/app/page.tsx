@@ -42,6 +42,15 @@ export default function Page(){
  const [today,setToday]=useState(todayISO),[month,setMonth]=useState(()=>todayISO().slice(0,7)),[day,setDay]=useState(todayISO),[span,setSpan]=useState<'week'|'month'>('month');
  const [filter,setFilter]=useState<'month'|'week'|'star'|'done'|'unscheduled'>('month'),[task,setTask]=useState<Task|null>(null),[goal,setGoal]=useState<Goal|null>(null),[event,setEvent]=useState<Entry|null>(null),[toast,setToast]=useState('');
  const [status,setStatus]=useState<'checking'|'login'|'ready'|'error'>('checking'),[refreshTick,setRefreshTick]=useState(0),[taskState,setTaskState]=useState(''),[calState,setCalState]=useState(''),[goalState,setGoalState]=useState(''),[busy,setBusy]=useState(false),[fault,setFault]=useState('');
+ useEffect(()=>{
+  if('serviceWorker' in navigator)void navigator.serviceWorker.register('/personal-todo-list/sw.js',{updateViaCache:'none'}).catch(()=>{});
+  const url=new URL(window.location.href);
+  if(url.searchParams.get('login')==='retry'){
+   setFault('Google 授权没有完成，请重新登录。');
+   url.searchParams.delete('login');
+   window.history.replaceState(window.history.state,'',url.pathname+url.search);
+  }
+ },[]);
  const dlg=useRef<HTMLDialogElement>(null),bridge=useRef<Bridge|null>(null),operation=useRef(false),reading=useRef(false),hasTasks=useRef(false),ticket=useRef(0);
  function requestRefresh(){if(!operation.current)setRefreshTick(n=>n+1)}
  function reconnect(){bridge.current?.login()}
@@ -135,12 +144,12 @@ export default function Page(){
   <div className="brand"><div className="mark live-mark"><img src={ROOT+'icon.svg'} alt="" width={44} height={44}/></div><div><strong>Personal OS</strong><small>个人规划工作台</small></div></div>
   <div className="nav-label">规划空间</div><nav aria-label="主导航">{nav.map(s=><button key={s.id} className={view===s.id?'selected':''} onClick={()=>switchView(s.id)} aria-current={view===s.id?'page':undefined}><Icon name={s.icon}/><span>{s.label}</span></button>)}</nav>
   <button className="rail-add" disabled={status!=='ready'} onClick={()=>setTask(blankTask(view==='calendar'?day:''))}><Icon name="plus" size={19}/> 记一件事 <kbd>⌘ K</kbd></button>
-  <div className="rail-bottom"><div className="sandbox"><i/>个人规划空间</div><p>Google Calendar · Google Tasks</p><a className="classic-link" href="../index.html">返回旧版</a></div>
+  <div className="rail-bottom"><div className="sandbox"><i/>个人规划空间</div><p>Google Calendar · Google Tasks</p></div>
  </aside><div className="workspace">
   <header className="top"><div className="crumb"><span>Personal OS</span><Icon name="chevron" size={14}/><strong>{nav.find(s=>s.id===view)?.label}</strong></div><div className="top-actions"><span className="preview-tag live-badge"><i/>{status==='ready'?'已登录':'私人工作台'}</span><button className="primary" disabled={status!=='ready'} onClick={()=>view==='goals'?setGoal(blankGoal()):setTask(blankTask(view==='calendar'?day:''))}><Icon name="plus" size={18}/> {view==='goals'?'写个目标':'记一件事'}</button></div></header>
   <main className="planner-main">
    <div className="heading planner-heading live-heading"><div><div className="eyebrow">PERSONAL OS <span>/</span> 规划工作台</div><h1>{titles[view]}</h1><p>{desc[view]}</p></div><img className="header-logo" src={ROOT+'icon.svg'} alt="" width={120} height={120}/></div>
-  {status!=='ready'&&<section className="auth-card"><img src={ROOT+'icon.svg'} alt="" width={86} height={86}/><h2>{status==='checking'?'正在连接你的工作台':status==='error'?'暂未连接到工作台':'登录后查看你的日历和任务'}</h2><p>{fault||'复用 Personal OS 原有的 Google 账号，不导入副本。'}</p>{status==='login'&&<button className="primary" onClick={reconnect}>使用原有 Google 登录</button>}{status==='error'&&<a className="primary" href="../index.html">打开既有入口</a>}</section>}
+  {status!=='ready'&&<section className="auth-card"><img src={ROOT+'icon.svg'} alt="" width={86} height={86}/><h2>{status==='checking'?'正在连接你的工作台':status==='error'?'暂未连接到工作台':'登录后查看你的日历和任务'}</h2><p>{fault||'复用 Personal OS 原有的 Google 账号，不导入副本。'}</p>{status==='login'&&<button className="primary" onClick={reconnect}>使用原有 Google 登录</button>}{status==='error'&&<button className="primary" onClick={()=>window.location.reload()}>重试连接</button>}</section>}
   {status==='ready'&&<div className="sync-strip" role="status"><span>{taskState}</span>{view==='calendar'&&<span>{calState}</span>}<button className="textbtn" disabled={busy} onClick={requestRefresh}>刷新</button></div>}
   {status==='ready'&&view==='calendar'&&<div className="calendar-layout">
    <section className="calendar-card" aria-label="日历">
@@ -161,7 +170,7 @@ export default function Page(){
     {groups.length?groups.map(d=><div key={d} className="date-group"><h2>{d===today?'今天':d?fmt(d):'未定日期'}{d===today&&<small>北京时间</small>}</h2>{shown.filter(t=>t.date===d).map(taskRow)}</div>):<div className="empty"><Icon name="today" size={25}/><strong>这里还没有任务</strong><span>新记录随时能放进来。</span></div>}
    </section></div>}
   {status==='ready'&&view==='goals'&&<div className="plan-grid goal-grid">{goalState&&<p className="goal-status">{goalState}</p>}{!goalState&&!goals.length&&<div className="plan-card empty-goals"><span className="mini mint"><Icon name="plans"/></span><h2>目标备忘留给你填写</h2><p>可以先写个方向，等下一步清楚了，再变成任务。</p><button className="primary" onClick={()=>setGoal(blankGoal())}>写下第一个目标</button></div>}{goals.map(g=><article className="plan-card goal-card" key={g.id}><div className="goal-meta"><span className="mini mint"><Icon name="plans"/></span><span>{{short:'短期',medium:'中期',long:'长期'}[g.scope]}</span><button className="icon-button" onClick={()=>setGoal(g)} aria-label={'编辑目标：'+g.title}><Icon name="edit" size={18}/></button></div><h2>{g.title}</h2><p className="goal-note">{g.note||'还没有备注。'}</p>{g.next&&<div className="next-step"><span>想做的下一步</span><p>{g.next}</p><button onClick={()=>step(g)}>{tasks.some(t=>t.goal===g.id&&!t.done)?'打开关联任务':'把这一步加入任务'}<Icon name="chevron" size={16}/></button></div>}</article>)}</div>}
-  <footer><span>Personal OS</span><span>·</span><span>北京时间 · 星标保存在当前设备</span><a href="../index.html">返回旧版</a></footer>
+  <footer><span>Personal OS</span><span>·</span><span>北京时间 · 星标保存在当前设备</span></footer>
   </main></div>
  <dialog ref={dlg} onCancel={close} onClick={e=>{if(e.target===dlg.current)close()}} aria-labelledby="dialog-title"><div className="dialog-inner"><button className="icon-button dismiss" aria-label="关闭" onClick={close}><Icon name="close"/></button>
  {task?<form onSubmit={saveTask}><span className="eyebrow">TASK</span><h2 id="dialog-title">{task.id?'任务详情':'记一件事'}</h2><div className="form-fields"><label>任务名称<input required value={task.title} onChange={e=>setTask({...task,title:e.target.value})} maxLength={120}/></label><label>日期（可留空）<input type="date" value={task.date} onChange={e=>setTask({...task,date:e.target.value})}/></label><label>备注<textarea value={task.note} onChange={e=>setTask({...task,note:e.target.value})} placeholder="还有什么想记的？"/></label></div>{fault&&<p className="form-fault" role="alert">{fault}</p>}<button className="primary wide" disabled={busy} type="submit">保存任务</button></form>:

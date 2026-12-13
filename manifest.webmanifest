@@ -1,35 +1,35 @@
 {
   "id": "./",
-  "name": "Personal OS",
+  "name": "Personal OS · 规划工作台",
   "short_name": "Personal OS",
   "description": "把长期方向、阶段项目与今日行动放在正确的数据层。",
   "lang": "zh-CN",
-  "start_url": "./index.html",
+  "start_url": "./planner/",
   "scope": "./",
   "display": "standalone",
-  "display_override": ["standalone", "minimal-ui"],
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
   "orientation": "any",
-  "background_color": "#ffffff",
-  "theme_color": "#17654f",
-  "categories": ["productivity", "lifestyle"],
+  "background_color": "#f4f6fa",
+  "theme_color": "#131a32",
+  "categories": [
+    "productivity",
+    "lifestyle"
+  ],
   "icons": [
     {
-      "src": "icons/icon-192.png?v=growth-1",
+      "src": "planner/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "icons/icon-512.png?v=growth-1",
+      "src": "planner/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "icons/icon-512-maskable.png?v=growth-1",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "maskable"
+      "purpose": "any maskable"
     }
   ]
 }

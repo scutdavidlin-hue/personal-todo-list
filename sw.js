@@ -1,28 +1,30 @@
-const CACHE_NAME = "personal-os-shell-v1.4.3-growth-logo";
+const CACHE_NAME = "personal-os-shell-planner-20261214-v2";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./today.html",
-  "./styles.css",
-  "./compact-ui.css",
-  "./src/calendar-view.js",
-  "./today.css",
-  "./app-loader.js",
-  "./app.js",
-  "./today.js",
+  "./planner/",
+  "./planner-entry.js",
   "./runtime-config.js",
-  "./src/core.js",
-  "./src/goals.js",
-  "./src/cloud-client.js",
-  "./src/task-conversation.js",
-  "./task-conversation.css",
   "./manifest.webmanifest",
-  "./icons/icon.svg",
-  "./icons/apple-touch-icon.png",
-  "./icons/apple-touch-icon-growth-v1.png",
-  "./icons/icon-192.png",
-  "./icons/icon-512.png",
-  "./icons/icon-512-maskable.png"
+  "./src/core.js",
+  "./src/cloud-client.js",
+  "./src/goals.js",
+  "./src/calendar-view.js",
+  "./planner/cloud-bridge.mjs",
+  "./planner/icon-192.png",
+  "./planner/icon-512.png",
+  "./planner/apple-touch-icon.png",
+  "./planner/icon.svg",
+  "./planner/manifest.webmanifest",
+  "./planner/planner-assets/static/chunks/402-b2101d9411ea41a3.js",
+  "./planner/planner-assets/static/chunks/app/layout-ce9207181e33e109.js",
+  "./planner/planner-assets/static/chunks/app/page-58b407427e750e39.js",
+  "./planner/planner-assets/static/chunks/d1854134-26dc40b955a8be5c.js",
+  "./planner/planner-assets/static/chunks/main-app-dff2462b0e285ee1.js",
+  "./planner/planner-assets/static/chunks/polyfills-42372ed130431b0a.js",
+  "./planner/planner-assets/static/chunks/webpack-abb29e11e9e52e0e.js",
+  "./planner/planner-assets/static/css/1b658219bf10b121.css"
 ];
 
 self.addEventListener("install", (event) => {
@@ -51,12 +53,13 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
 
   if (request.mode === "navigate") {
-    const fallback = url.pathname.endsWith("today.html") ? "./today.html" : "./index.html";
+    if (["code", "access_token", "refresh_token", "error"].some(key => url.searchParams.has(key))) return;
+    const fallback = url.pathname.includes("/planner/") ? "./planner/" : "./index.html";
     event.respondWith(networkFirst(request, fallback));
     return;
   }
 
-  if (/\.(?:js|css)$/.test(url.pathname)) {
+  if (/\.(?:m?js|css)$/.test(url.pathname)) {
     event.respondWith(networkFirst(request, url.pathname));
     return;
   }
