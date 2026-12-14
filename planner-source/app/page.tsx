@@ -29,7 +29,7 @@ const drawings:Record<IconName,React.ReactNode> = {
 };
 function Icon({name,size=21}:{name:IconName,size?:number}) {return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{drawings[name]}</svg>}
 type Task={id:string,title:string,note:string,date:string,time?:string,scheduledDate?:string,projection?:string,originalTitle?:string,originalNote?:string,originalDate?:string,mutationKey?:string,star?:boolean,done?:boolean,goal?:string,followUpOf?:string,previous?:Previous|null,completedDate?:string};
-type Goal={id:string,title:string,scope:string,note:string,next:string};
+type Goal={id:string,title:string,scope:string,next:string};
 type Entry={id:string,title:string,days:string[],time:string,length:string,projected:boolean};
 type CalendarResult={items:Entry[],partial:boolean};
 type CalendarCache={tick:number,returnedAt:number,data?:CalendarResult,pending?:Promise<CalendarResult>};
@@ -48,7 +48,7 @@ const dayFormatter=new Intl.DateTimeFormat('zh-CN',{month:'long',day:'numeric',w
 const fmt=(d:string)=>dayFormatter.format(new Date(d+'T12:00:00Z'));
 const plus=(d:string,n:number)=>ymd(new Date(Date.parse(d+'T00:00:00Z')+86400000*n));
 const monthLabel=(d:string)=>Number(d.slice(0,4))+' 年 '+Number(d.slice(5,7))+' 月';
-const blankGoal=():Goal=>({id:'',title:'',scope:'long',note:'',next:''});
+const blankGoal=():Goal=>({id:'',title:'',scope:'long',next:''});
 const editTask=(t:Task):Task=>({...t,originalTitle:t.title,originalNote:t.note,originalDate:t.date});
 const blankTask=(date:string):Task=>({id:'',title:'',note:'',date,mutationKey:'planner:'+globalThis.crypto.randomUUID()});
 export default function Page(){
@@ -220,12 +220,12 @@ export default function Page(){
   void operate(async c=>{
    const result=await c.saveTask(input);
    if(!result.confirmedCreate)throw new Error('新任务的保存结果尚未确认。');
-   setNewSave(null);return '新任务已保存';
+   setNewSave(null);return result.linked?'新任务已保存':'任务已保存，但未关联到长期目标。请勿重复新建。';
   },false,error=>setNewSave({draft:input,status:'retry',error}));
  }
  function saveTask(e:React.FormEvent){
   e.preventDefault();if(!task||composing)return;
-  if(!canSaveTitle(task)){setFault('任务名称最多 200 字。可以把超出部分移到备注，文字不会丢。');titleRef.current?.focus();return}
+  if(!canSaveTitle(task)){setFault('任务名称最多 500 字。可以把超出部分移到备注，文字不会丢。');titleRef.current?.focus();return}
   if(draftingFollowUp&&!validFollowUpDate(task.date)){setFault('先选跟进日期。');return}
   const t={...task,title:normalizeTitle(task.title)};
   if(draftingFollowUp){saveFollowUp(t);return}
@@ -235,11 +235,8 @@ export default function Page(){
    if(editSave){setFault('请先处理前一次任务修改的保存结果。');return}
    saveExistingEdit(t);return
   }
-  if(!t.goal){
-   if(newSave){setFault('上一条新任务的结果还未确认，请先重试原请求。');return}
-   saveNewTask(t);return
-  }
-  void operate(async c=>{const r=await c.saveTask(t);return r.linked?'任务已保存到 Google Tasks':'任务已保存，未能建立目标关联，请勿重复创建'});
+  if(newSave){setFault('上一条新任务的结果还未确认，请先重试原请求。');return}
+  saveNewTask(t);
  }
  function saveGoal(e:React.FormEvent){e.preventDefault();if(!goal?.title.trim())return;const g={...goal,title:goal.title.trim()};void operate(async c=>{await c.saveGoal(g);return '目标备忘已保存'})}
  function step(g:Goal){const old=tasks.find(t=>t.goal===g.id&&!t.done);close();setTask(old?editTask(old):{...blankTask(''),title:g.next,goal:g.id})}
@@ -250,19 +247,23 @@ export default function Page(){
    setPendingToggle({id:t.id,done});
    void operate(async c=>{
     try {
-     const applied=await c.complete(t.id,done) as {id?:string,status?:string,done?:boolean,completedAt?:string}|null;
-     if(!applied||applied.id!==t.id||(applied.status!==(done?'completed':'open')&&applied.done!==done))throw new Error('Google Tasks 尚未确认这次状态变化，请先刷新核对。');
+     const r=await c.complete(t.id,done) as {success?:boolean,partial?:boolean,receipt?:{task_save_status?:string},projection?:{success?:boolean,sync_required?:boolean},task?:{id?:string,status?:string}};
+     if(!r?.task||r.task.id!==t.id||r.task.status!==(done?'completed':'open')||r.receipt?.task_save_status!=='verified'){
+      throw new Error('任务状态尚未确认，请刷新核对。');
+     }
+     const partial=r.partial===true||r.success===false||r.projection?.success===false||r.projection?.sync_required===true;
+     if(!partial&&r.success!==true)throw new Error('任务状态尚未确认，请刷新核对。');
      const completedDate=done?todayISO():'';
      setTasks(rows=>rows.map(row=>row.id===t.id?{...row,done,completedDate}:row));
-     if(done)setJustDone({...t,done,completedDate});else if(justDone?.id===t.id)setJustDone(null);
-     return done?'已在 Google Tasks 标记完成':'已恢复待办';
+     if(done&&!partial)setJustDone({...t,done,completedDate});else if(justDone?.id===t.id)setJustDone(null);
+     return partial?(done?'任务已完成，日历待同步':'任务已恢复，日历待同步'):(done?'已在 Google Tasks 标记完成':'已恢复待办');
     } finally {setPendingToggle(null)}
    },false);
   }
  }
  function selectDate(d:string){setDay(d);setMonth(d.slice(0,7))}
  function move(n:number){if(span==='week'){selectDate(plus(day,n*7));return}const d=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5))-1+n,1));selectDate(ymd(d))}
- function taskRow(t:Task){const pending=pendingToggle?.id===t.id?pendingToggle:null;return <div className="task new-task" key={t.id}><button disabled={busy} className={'task-check '+(t.done?'checked':'')} aria-label={(t.done?'恢复：':'完成：')+t.title} aria-busy={!!pending} onClick={()=>toggle(t,'done')}>{pending?<span className="write-spinner" aria-hidden="true"/>:t.done&&<Icon name="check" size={14}/>}</button><button className="task-link" disabled={editSave?.draft.id===t.id} onClick={()=>setTask(editTask(t))}><strong>{t.title}</strong>{editSave?.draft.id===t.id&&<small className="follow-up-tag">{editSave.status==='sending'?'正在保存修改…':'修改待确认'}</small>}{pending&&<small role="status" className="follow-up-tag">{pending.done?'正在确认完成…':'正在恢复待办…'}</small>}{t.followUpOf&&<small className="follow-up-tag">跟进待办</small>}{t.note&&<span>{t.note}</span>}</button><button className={'icon-button star '+(t.star?'starred':'')} aria-label={(t.star?'取消星标：':'加星标：')+t.title} aria-pressed={!!t.star} onClick={()=>toggle(t,'star')}><Icon name="star" size={20}/></button></div>}
+ function taskRow(t:Task){const pending=pendingToggle?.id===t.id?pendingToggle:null;const visibleDone=pending?.done??Boolean(t.done);return <div className="task new-task" key={t.id}><button disabled={busy||!!pending} className={'task-check '+(visibleDone?'checked':'')+(pending?' pending-check':'')} aria-label={(t.done?'恢复：':'完成：')+t.title} aria-busy={!!pending} onClick={()=>toggle(t,'done')}>{visibleDone&&<Icon name="check" size={14}/>}</button><button className="task-link" disabled={editSave?.draft.id===t.id} onClick={()=>setTask(editTask(t))}><strong>{t.title}</strong>{editSave?.draft.id===t.id&&<small className="follow-up-tag">{editSave.status==='sending'?'正在保存修改…':'修改待确认'}</small>}{pending&&<small role="status" className="follow-up-tag">{pending.done?'正在确认完成…':'正在恢复待办…'}</small>}{t.followUpOf&&<small className="follow-up-tag">跟进待办</small>}{t.note&&<span>{t.note}</span>}</button><button className={'icon-button star '+(t.star?'starred':'')} aria-label={(t.star?'取消星标：':'加星标：')+t.title} aria-pressed={!!t.star} onClick={()=>toggle(t,'star')}><Icon name="star" size={20}/></button></div>}
  return <div className="shell"><aside className="rail">
   <div className="brand"><div className="mark live-mark"><img src={ROOT+'brand-orbit-v4.png'} alt="" width={44} height={44}/></div><div><strong>Personal OS</strong><small>个人规划工作台</small></div></div>
   <div className="nav-label">规划空间</div><nav aria-label="主导航">{nav.map(s=><button key={s.id} className={view===s.id?'selected':''} onClick={()=>switchView(s.id)} aria-current={view===s.id?'page':undefined}><Icon name={s.icon}/><span>{s.label}</span></button>)}</nav>
@@ -304,7 +305,7 @@ export default function Page(){
    <section className="list-panel chrono" aria-label="按日期排列的任务">
     {groups.length?groups.map(d=><div key={d} className="date-group"><h2>{d===today?'今天':d?fmt(d):'未定日期'}{d===today&&<small>北京时间</small>}</h2>{taskGroups.get(d)?.map(taskRow)}</div>):<div className="empty"><Icon name="today" size={25}/><strong>这里还没有任务</strong><span>新记录随时能放进来。</span></div>}
    </section></div>}
-  {status==='ready'&&view==='goals'&&<div className="plan-grid goal-grid">{goalState&&<p className="goal-status">{goalState}</p>}{!goalState&&!goals.length&&<div className="plan-card empty-goals"><span className="mini mint"><Icon name="plans"/></span><h2>目标备忘留给你填写</h2><p>可以先写个方向，等下一步清楚了，再变成任务。</p><button className="primary" onClick={()=>setGoal(blankGoal())}>写下第一个目标</button></div>}{goals.map(g=><article className="plan-card goal-card" key={g.id}><div className="goal-meta"><span className="mini mint"><Icon name="plans"/></span><span>{{short:'短期',medium:'中期',long:'长期'}[g.scope]}</span><button className="icon-button" onClick={()=>setGoal(g)} aria-label={'编辑目标：'+g.title}><Icon name="edit" size={18}/></button></div><h2>{g.title}</h2><p className="goal-note">{g.note||'还没有备注。'}</p>{g.next&&<div className="next-step"><span>想做的下一步</span><p>{g.next}</p><button onClick={()=>step(g)}>{tasks.some(t=>t.goal===g.id&&!t.done)?'打开关联任务':'把这一步加入任务'}<Icon name="chevron" size={16}/></button></div>}</article>)}</div>}
+  {status==='ready'&&view==='goals'&&<div className="plan-grid goal-grid">{goalState&&<p className="goal-status">{goalState}</p>}{!goalState&&!goals.length&&<div className="plan-card empty-goals"><span className="mini mint"><Icon name="plans"/></span><h2>目标备忘留给你填写</h2><p>可以先写个方向，等下一步清楚了，再变成任务。</p><button className="primary" onClick={()=>setGoal(blankGoal())}>写下第一个目标</button></div>}{goals.map(g=><article className="plan-card goal-card" key={g.id}><div className="goal-meta"><span className="mini mint"><Icon name="plans"/></span><span>{{short:'短期',medium:'中期',long:'长期'}[g.scope]}</span><button className="icon-button" onClick={()=>setGoal(g)} aria-label={'编辑目标：'+g.title}><Icon name="edit" size={18}/></button></div><h2>{g.title}</h2>{g.next&&<div className="next-step"><span>想做的下一步</span><p>{g.next}</p><button onClick={()=>step(g)}>{tasks.some(t=>t.goal===g.id&&!t.done)?'打开关联任务':'把这一步加入任务'}<Icon name="chevron" size={16}/></button></div>}</article>)}</div>}
   {status==='ready'&&view==='channels'&&bridge.current?.account()&&<Channels key={bridge.current.account()} account={bridge.current.account()}/>}
   <footer><span>Personal OS</span><span>·</span><span>北京时间 · 星标保存在当前设备</span></footer>
   </main></div>
@@ -312,7 +313,7 @@ export default function Page(){
  {task?<form onSubmit={saveTask} className="task-editor-form"><span className="eyebrow">TASK</span><h2 id="dialog-title">{task.id?'任务详情':draftingFollowUp?'安排下一步':'记一件事'}</h2>
  {(predecessor||task.previous)&&<section className="task-lineage" aria-label="上一步"><span className="cal-kicker">上一步</span><strong>{predecessor?.title||task.previous?.title}</strong><small>{predecessor?(predecessor.done?('已完成'+(predecessor.completedDate?' · '+predecessor.completedDate:'')):'原任务待办'):(task.previous?.status+' · 保存时记录')}</small>{previousNote&&<p>{previousNote}</p>}{task.id&&!predecessor&&task.previous&&<small>暂时打不开原任务，以上为安排跟进时保留的记录。</small>}{predecessor&&task.id&&<button className="textbtn" type="button" disabled={busy} onClick={()=>{if(Object.keys(taskChanges(task)).length){setFault('请先保存当前改动，再打开上一步。');return}setDiscard(false);setFault('');setTask(editTask(predecessor))}}>查看原任务 <Icon name="chevron" size={14}/></button>}</section>}
  <div className="form-fields"><div className="title-editor"><label htmlFor="task-title">{draftingFollowUp?'下一步做什么':'任务名称'}</label><textarea id="task-title" ref={titleRef} rows={3} required aria-describedby="task-title-hint" aria-invalid={titleLength(task.title)>TASK_TITLE_LIMIT&&!canSaveTitle(task)} value={task.title} readOnly={busy} onCompositionStart={()=>setComposing(true)} onCompositionEnd={()=>setComposing(false)} onChange={e=>{setTask({...task,title:e.target.value});setFault('')}} placeholder={draftingFollowUp?'例如：联系对方确认反馈，约定下次会议':'写下一件要做的事'}/>
- <div className="title-hint"><span id="task-title-hint">{titleLength(task.title)>TASK_TITLE_LIMIT?(canSaveTitle(task)?'原有长标题已保留。修改标题时最多 200 字。':'超过 200 字，超出部分可以移到备注。'):'名称最多 200 字，较长的说明可放备注。'}</span><span className={titleLength(task.title)>TASK_TITLE_LIMIT&&!canSaveTitle(task)?'count-over':''}>{titleLength(task.title)} / {TASK_TITLE_LIMIT}</span></div>
+ <div className="title-hint"><span id="task-title-hint">{titleLength(task.title)>TASK_TITLE_LIMIT?(canSaveTitle(task)?'原有长标题已保留。修改标题时最多 500 字。':'超过 500 字，超出部分可以移到备注。'):'名称最多 500 字，较长的说明可放备注。'}</span><span className={titleLength(task.title)>TASK_TITLE_LIMIT&&!canSaveTitle(task)?'count-over':''}>{titleLength(task.title)} / {TASK_TITLE_LIMIT}</span></div>
  {titleLength(task.title)>TASK_TITLE_LIMIT&&<button className="subtle overflow-note" type="button" onClick={moveOverflow} disabled={busy||composing}>把超出的文字移到备注</button>}</div>
  <label>{draftingFollowUp||task.followUpOf?'跟进日期':'日期（可留空）'}<input type="date" value={task.date} required={draftingFollowUp} readOnly={busy} onChange={e=>setTask({...task,date:e.target.value})}/></label>
  {draftingFollowUp&&<button type="button" className="subtle follow-up-shortcut" disabled={busy} onClick={()=>setTask({...task,date:plus(today,7)})}>一周后</button>}
@@ -320,7 +321,7 @@ export default function Page(){
  {task.id&&<section className="task-lineage" aria-label="下一步安排"><span className="cal-kicker">下一步</span>{sequels.map(next=><button key={next.id} type="button" className="follow-up-linked" disabled={busy} onClick={()=>{if(Object.keys(taskChanges(task)).length){setFault('请先保存当前改动，再打开下一步。');return}setDiscard(false);setFault('');setTask(editTask(next))}}><strong>{next.title}</strong><small>{next.date||'未定日期'} · {next.done?'已完成':'待跟进'}</small><Icon name="chevron" size={16}/></button>)}<button type="button" className="subtle" disabled={busy} onClick={()=>{if(Object.keys(taskChanges(task)).length){setFault('请先保存当前改动，再安排下一步。');return}nextTask(task)}}><Icon name="plus" size={16}/> 安排下一步</button></section>}
  {fault&&<p className="form-fault"  role="alert">{fault}</p>}
  <div className="task-editor-actions">{discard?<div className="discard-box" role="alert"><strong>改动还没保存。</strong><div><button type="button" className="subtle" onClick={()=>setDiscard(false)}>继续编辑</button><button type="button" className="subtle" onClick={close}>放弃改动</button></div></div>:<button className="primary wide" disabled={busy||composing||!canSaveTitle(task)} type="submit">{busy?'正在保存…':draftingFollowUp?'保存跟进待办':'保存任务'}</button>}</div></form>:
- goal?<form onSubmit={saveGoal}><span className="eyebrow">LONG-TERM NOTES</span><h2 id="dialog-title">{goal.id?'编辑目标':'写个长期目标'}</h2><div className="form-fields"><label>目标名称<input required value={goal.title} onChange={e=>setGoal({...goal,title:e.target.value})} maxLength={100}/></label><label>大致时间<select value={goal.scope} onChange={e=>setGoal({...goal,scope:e.target.value})}><option value="short">短期</option><option value="medium">中期</option><option value="long">长期</option></select></label><label>随手记<textarea value={goal.note} onChange={e=>setGoal({...goal,note:e.target.value})}/></label><label>想做的下一步（可留空）<input value={goal.next} onChange={e=>setGoal({...goal,next:e.target.value})} maxLength={120}/></label></div><button type="submit" className="primary wide">保存目标</button></form>:
+ goal?<form onSubmit={saveGoal}><span className="eyebrow">LONG-TERM NOTES</span><h2 id="dialog-title">{goal.id?'编辑目标':'写个长期目标'}</h2><div className="form-fields"><label>目标名称<input required value={goal.title} onChange={e=>setGoal({...goal,title:e.target.value})} maxLength={100}/></label><label>大致时间<select value={goal.scope} onChange={e=>setGoal({...goal,scope:e.target.value})}><option value="short">短期</option><option value="medium">中期</option><option value="long">长期</option></select></label><label>想做的下一步（可留空）<input value={goal.next} onChange={e=>setGoal({...goal,next:e.target.value})} maxLength={120}/></label></div><button type="submit" className="primary wide">保存目标</button></form>:
  event?<><span className="eyebrow">Google 日历 · 只读示例</span><h2 id="dialog-title">{event.title}</h2><p>{fmt(day)}，{event.time}{event.length?'–'+event.length:''}</p><p>这条日程来自 Google Calendar，不需要另建待办。</p><button className="subtle" onClick={close}>知道了</button></>:
  null}
  </div></dialog>{toast&&<div className="toast" role="status"><Icon name="check" size={18}/>{toast}</div>}</div>

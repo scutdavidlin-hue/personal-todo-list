@@ -14,7 +14,7 @@ function requireConfig(){
 }
 const date=x=>/^\d{4}-\d{2}-\d{2}/.exec(String(x||''))?.[0]||'';
 function goalView(g){
- return {id:g.id,title:g.title,scope:g.horizon,note:g.notes||'',next:g.description||''};
+ return {id:g.id,title:g.title,scope:g.horizon,next:g.description||''};
 }
 function readStars(id){
  try{return JSON.parse(localStorage.getItem('personal-os-planner-stars-v1:'+id)||'{}')}catch{return {}}
@@ -86,9 +86,12 @@ export function createPlannerBridge(){
   if(t.previous&&!validFollowUpDate(t.date))throw new Error('请选定跟进日期再保存。');
   const data={title:normalizeTitle(t.title),notes:notesWithPrevious(t.note,t.previous),dueDate:t.date||null,source:'manual',originalIntent:t.title,idempotency_key:t.mutationKey};
   if(t.previous)Object.assign(data,{task_type:'follow_up',follow_up_of:t.previous.id,requested_date:t.date});
-  if(!t.previous&&!t.goal&&t.mutationKey){
+  if(!t.previous&&t.mutationKey){
    const receipt=await client.createTask(data,{fullResponse:true});
-   return {linked:true,confirmedCreate:verifiedTaskCreate(receipt,data)};
+   const confirmedCreate=verifiedTaskCreate(receipt,data);
+   let linked=true;
+   if(t.goal){try{await client.linkTaskContext(confirmedCreate,t.goal)}catch{linked=false}}
+   return {linked,confirmedCreate};
   }
   const added=await client.createTask(data);
   if(t.previous&&(!added?.id||added.id===t.previous.id||date(added.dueDate||added.date)!==t.date||splitFollowUpNote(added.notes).previous?.id!==t.previous.id)){
@@ -101,7 +104,7 @@ export function createPlannerBridge(){
   return (await client.listGoals()).filter(g=>g.type==='LongTermItem'&&g.original_input===GOAL_MARK&&!['Archived','Dropped'].includes(g.status)).map(goalView);
  }
  async function saveGoal(g){
-  const data={title:g.title,notes:g.note,description:g.next,horizon:g.scope};
+  const data={title:g.title,description:g.next,horizon:g.scope};
   if(g.id)await client.updateGoal(g.id,data);
   else await client.createGoal({...data,status:'Thinking',type:'LongTermItem',category:'Personal',original_input:GOAL_MARK});
  }
@@ -109,5 +112,5 @@ export function createPlannerBridge(){
   const stored=readStars(owner);
   stored[id]=on;localStorage.setItem('personal-os-planner-stars-v1:'+owner,JSON.stringify(stored));
  }
- return {session,account:()=>owner,login,tasks,calendar,saveTask,goals,saveGoal,complete:(id,on)=>on?client.completeTask(id):client.reopenTask(id),star};
+ return {session,account:()=>owner,login,tasks,calendar,saveTask,goals,saveGoal,complete:(id,on)=>on?client.completeTask(id,true,{fullResponse:true}):client.reopenTask(id,{fullResponse:true}),star};
 }

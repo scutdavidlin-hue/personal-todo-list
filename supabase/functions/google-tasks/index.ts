@@ -19,6 +19,9 @@ import {
   createGoogleTaskPayload,
   filterTaskModels,
   markTaskCancelledNotes,
+  normalizeTaskNotes,
+  splitTaskNotes,
+  TASK_TITLE_LIMIT,
   toTaskModel,
   updateGoogleTaskPayload,
 } from "../_shared/google-tasks-core.js";
@@ -444,9 +447,9 @@ async function listTasks(userId: string, showCompleted: boolean) {
   return listTasksWithContext(google.accessToken, google.tasklist_id, showCompleted);
 }
 
-async function getTaskView(userId: string, id: string) {
+async function getTaskView(userId: string, id: string, verifiedContext?: Awaited<ReturnType<typeof context>>) {
   if (!id) throw new ApiError("task_id is required", 400, "INVALID_TASK");
-  const google = await context(userId);
+  const google = verifiedContext ?? await context(userId);
   const [raw, schedules] = await Promise.all([googleRequest(google.accessToken, taskPath(google.tasklist_id, id)), schedulesFor(userId, id)]);
   // Google Tasks may return a tombstone with HTTP 200 after deletion.
   // Treat it as missing so delete verification and ordinary reads share the same provider truth.
@@ -454,7 +457,7 @@ async function getTaskView(userId: string, id: string) {
   return taskView(toTaskModel(raw, google.tasklist_id), schedules?.[0] || null);
 }
 
-async function patchTaskWithContext(accessToken: string, taskListId: string, id: string, changes: Record<string, unknown>) {
+async function patchTaskWithContext(accessToken: string, taskListId: string, id: string, changes: Record<string, unknown>, verifyEditableNotes = false) {
   if (!id) throw new ApiError("id is required", 400, "INVALID_TASK");
   let mergedChanges = changes;
   if (Object.hasOwn(changes, "notes") || Object.hasOwn(changes, "originalIntent")) {
@@ -470,12 +473,21 @@ async function patchTaskWithContext(accessToken: string, taskListId: string, id:
   try { payload = updateGoogleTaskPayload(mergedChanges); }
   catch (error) { throw new ApiError(error instanceof Error ? error.message : "任务参数无效", 400, "INVALID_TASK"); }
   if (!Object.keys(payload).length) throw new ApiError("没有可更新的 Google Tasks 字段", 400, "NO_SUPPORTED_CHANGES");
+  if (verifyEditableNotes && Object.hasOwn(changes, "notes")) {
+    // Reject provider length/metadata collisions before writing, never silently truncate user notes.
+    const roundTripNotes = splitTaskNotes(payload.notes).notes;
+    if (normalizeTaskNotes(roundTripNotes) !== normalizeTaskNotes(changes.notes)) {
+      throw new ApiError("备注过长或含有系统标记，未保存。请缩短备注或移除标记后重试。", 400, "INVALID_TASK_PATCH");
+    }
+  }
   const task = await googleRequest(accessToken, taskPath(taskListId, id), { method: "PATCH", body: JSON.stringify(payload) });
   return toTaskModel(task, taskListId);
 }
 
 async function createTask(userId: string, input: Record<string, unknown>) {
-  if (!String(input.title || "").trim()) throw new ApiError("title is required", 400, "INVALID_TASK");
+  if (typeof input.title !== "string" || !input.title.trim() || Array.from(input.title.trim()).length > TASK_TITLE_LIMIT) {
+    throw new ApiError(`任务名称须为 1–${TASK_TITLE_LIMIT} 字`, 400, "INVALID_TASK");
+  }
   const google = await context(userId);
   const taskListId = String(input.taskListId || google.tasklist_id);
   const taskInput = {
@@ -634,17 +646,19 @@ async function runAuditedCreate(request: Request, ownerId: string, input: Record
   }
 }
 
-// The provider PATCH returns the updated Task. For a single valid due-date change,
-// use that response in place of the redundant interim GET only if it is a full match.
-function confirmedDatePatchEcho(task: Record<string, unknown> | null, taskId: string, changes: Record<string, unknown>) {
-   return Object.keys(changes).length === 1 &&
-     typeof changes.due === "string" && /^\d{4}-\d{2}-\d{2}$/.test(changes.due) &&
-     task?.id === taskId && task?.dueDate === changes.due && (task?.status === "open" || task?.status === "completed");
+// A fully matching provider echo makes the intermediate GET redundant. The final
+// provider read, Calendar projection and durable receipt remain mandatory.
+function confirmedProviderPatchEcho(task: Record<string, unknown> | null, taskId: string, changes: Record<string, unknown>) {
+  return task?.id === taskId && typeof task.title === "string" && !!task.title &&
+    (task.status === "open" || task.status === "completed") &&
+    Object.keys(changes).length > 0 &&
+    !Object.values(changes).includes(null) &&
+    providerPatchMatches(task, changes);
 }
 
-async function patchTask(userId: string, id: string, changes: Record<string, unknown>) {
-  const google = await context(userId);
-  const task = await patchTaskWithContext(google.accessToken, google.tasklist_id, id, changes);
+async function patchTask(userId: string, id: string, changes: Record<string, unknown>, verifyEditableNotes = false, verifiedContext?: Awaited<ReturnType<typeof context>>) {
+  const google = verifiedContext ?? await context(userId);
+  const task = await patchTaskWithContext(google.accessToken, google.tasklist_id, id, changes, verifyEditableNotes);
   const event = task.status === "completed" ? "Task Completed" : changes.status ? "Task Reopened" : "Task Updated";
   console.info(event, { taskId: id, taskListId: google.tasklist_id });
   return task;
@@ -705,12 +719,18 @@ function verifyLifecycleStatus(task: Record<string, unknown>, expected: string) 
   if (task.status !== expected) throw new ApiError("Google Tasks readback did not match the requested status", 503, "WRITE_UNVERIFIED");
 }
 
-function verifyProviderPatch(task: Record<string, unknown>, changes: Record<string, unknown>) {
-  for (const key of ["title", "notes", "due"]) {
-    if (!Object.hasOwn(changes, key)) continue;
-    const expected = key === "notes" ? String(changes[key] || "") : (changes[key] ?? null);
-    const actual = key === "notes" ? String(task.notes || "") : (task[key] ?? null);
-    if (actual !== expected) throw new ApiError(`Google Tasks readback did not match ${key}`, 503, "WRITE_UNVERIFIED");
+function providerPatchMatches(task: Record<string, unknown>, changes: Record<string, unknown>) {
+  return Object.keys(changes).every((key) => {
+    if (key === "notes") return normalizeTaskNotes(task.notes) === normalizeTaskNotes(changes.notes);
+    if (key === "due") return (task.dueDate ?? task.due ?? null) === (changes.due ?? null);
+    if (key === "title") return task.title === changes.title;
+    return false;
+  });
+}
+
+function verifyProviderPatch(task: Record<string, unknown>, id: string, changes: Record<string, unknown>) {
+  if (task.id !== id || !providerPatchMatches(task, changes)) {
+    throw new ApiError("任务写入结果还没核对成功。请重试这次保存，不要重建任务。", 503, "WRITE_UNVERIFIED");
   }
 }
 
@@ -779,8 +799,44 @@ Deno.serve(async (request) => {
       return await runAuditedCreate(request, user.id, input);
     }
     if (request.method === "PATCH" && (input.action === "complete" || input.action === "reopen")) {
-      const id = String(input.task_id || input.id || ""); const action = input.action === "complete" ? "complete" : "reopen";
-      return await runAuditedMutation(request, user.id, action, id, input, async (activity, recordOld) => { const expectedStatus = action === "complete" ? "completed" : "open"; const oldTask = await getTaskView(user.id, id); verifyExpectedTaskVersion(oldTask, input); if (!activity.old_value) await recordOld(oldTask); if (oldTask.status !== expectedStatus) await patchTask(user.id, id, { ...(oldTask.status === "cancelled" ? { notes: oldTask.notes, originalIntent: oldTask.originalIntent } : {}), status: expectedStatus }); const writtenTask = await getTaskView(user.id, id); verifyLifecycleStatus(writtenTask, expectedStatus); let projection = await schedulerSync("sync_task", id); if(action === "complete"){const series=await schedulerSync("advance_series",id);if(series.success === false)projection={...projection,success:false,code:series.code || "SERIES_PENDING"};else projection={...projection,series};} const task = await getTaskView(user.id, id); return { task, projection, projection_error: projection.success === true && projection.sync_required !== true ? null : projection, changed: oldTask.status !== expectedStatus }; });
+      const id = String(input.task_id || input.id || "");
+      const action = input.action === "complete" ? "complete" : "reopen";
+      return await runAuditedMutation(request, user.id, action, id, input, async (activity, recordOld) => {
+        const expectedStatus = action === "complete" ? "completed" : "open";
+        const google = await context(user.id);
+        const oldTask = await getTaskView(user.id, id, google);
+        if (oldTask.id !== id) throw new ApiError("任务身份不一致，未修改。", 503, "WRITE_UNVERIFIED");
+        verifyExpectedTaskVersion(oldTask, input);
+        if (!activity.old_value) await recordOld(oldTask);
+
+        const changed = oldTask.status !== expectedStatus;
+        if (changed) {
+          const echoed = await patchTask(user.id, id, {
+            ...(oldTask.status === "cancelled" ? { notes: oldTask.notes, originalIntent: oldTask.originalIntent } : {}),
+            status: expectedStatus,
+          }, false, google);
+          // A matching, complete echo is enough to begin Calendar projection;
+          // if its identity or state is uncertain, check directly first.
+          const echoExact = echoed.id === id && !!echoed.title && echoed.status === expectedStatus &&
+            (expectedStatus === "completed" ? !!echoed.completedAt : !echoed.completedAt);
+          if (!echoExact) {
+            const writtenTask = await getTaskView(user.id, id, google);
+            if (writtenTask.id !== id) throw new ApiError("任务身份未核实。", 503, "WRITE_UNVERIFIED");
+            verifyLifecycleStatus(writtenTask, expectedStatus);
+          }
+        }
+        let projection = await schedulerSync("sync_task", id);
+        if (action === "complete") {
+          const series = await schedulerSync("advance_series", id);
+          projection = series.success === false
+            ? { ...projection, success: false, code: series.code || "SERIES_PENDING" }
+            : { ...projection, series };
+        }
+        const task = await getTaskView(user.id, id, google);
+        if (task.id !== id) throw new ApiError("任务身份未核实。", 503, "WRITE_UNVERIFIED");
+        verifyLifecycleStatus(task, expectedStatus);
+        return { task, projection, projection_error: projection.success === true && projection.sync_required !== true ? null : projection, changed };
+      });
     }
     if (request.method === "PATCH" && input.action === "cancel") {
       const id = String(input.task_id || input.id || "");
@@ -790,25 +846,23 @@ Deno.serve(async (request) => {
       const id = String(input.task_id || input.id || ""); let changes: Record<string, unknown>;
       try { changes = normalizeTaskPatch({ changes: input.changes || {}, clear_fields: input.clear_fields || [] }) as unknown as Record<string, unknown>; } catch (error) { throw new ApiError(error instanceof Error ? error.message : "Invalid Task patch", 400, "INVALID_TASK_PATCH"); }
       return await runAuditedMutation(request, user.id, "update", id, { ...input, changes }, async (activity, recordOld) => {
-        const oldTask = await getTaskView(user.id, id);
+        const google = await context(user.id);
+        const oldTask = await getTaskView(user.id, id, google);
         verifyExpectedTaskVersion(oldTask, input);
         const scheduleChanged = hasScheduleChanges(changes);
         const preserveReminderPolicy = input.source === "task_conversation";
         if (scheduleChanged) applyTaskSchedulePatch(oldTask.schedule, changes, (changes.due || oldTask.dueDate) as string, { preserveReminderPolicy });
         if (!activity.old_value) await recordOld(oldTask);
         const providerChanges = googleTaskChanges(changes) as Record<string, unknown>;
-        const echoed = Object.keys(providerChanges).length ? await patchTask(user.id, id, providerChanges) : null;
-        const dateEchoVerified = confirmedDatePatchEcho(echoed, id, changes);
-        if (!dateEchoVerified) {
-          const writtenTask = await getTaskView(user.id, id);
-          verifyProviderPatch(writtenTask, providerChanges);
+        const echoed = Object.keys(providerChanges).length ? await patchTask(user.id, id, providerChanges, true, google) : null;
+        const patchEchoVerified = confirmedProviderPatchEcho(echoed, id, providerChanges);
+        if (!patchEchoVerified) {
+          const writtenTask = await getTaskView(user.id, id, google);
+          verifyProviderPatch(writtenTask, id, providerChanges);
         }
         const projection = await schedulerSync(scheduleChanged ? "update_task" : "sync_task", id, scheduleChanged ? { changes, preserve_reminder_policy: preserveReminderPolicy } : {});
-        const task = await getTaskView(user.id, id);
-        if (dateEchoVerified) {
-          if (task.id !== id) throw new ApiError("Google Tasks readback did not match the task id", 503, "WRITE_UNVERIFIED");
-          verifyProviderPatch(task, providerChanges);
-        }
+        const task = await getTaskView(user.id, id, google);
+        verifyProviderPatch(task, id, providerChanges);
         return { task, projection, projection_error: projection.success === true && projection.sync_required !== true ? null : projection, changed: true };
       });
     }
