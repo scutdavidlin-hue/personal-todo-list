@@ -3,6 +3,7 @@ import {useEffect,useMemo,useRef,useState} from 'react';
 import {ME,MAX_PEOPLE,canonical,levels,pathsTo,stages,validate} from './channel-core.mjs';
 import type {Person,Stage} from './channel-core.mjs';
 import CustomerLedger from './CustomerLedger';
+import Transfer from './Transfer';
 import './channels.css';
 const chips=['','一层','二层','三层'];
 const fresh=(via=ME):Person=>({id:'',name:'',company:'',role:'',note:'',status:via===ME?'known':'clue',via:[via]});
@@ -55,6 +56,7 @@ export default function Channels({account}:{account:string}){
   {block&&<p className="ch-warning" role="alert">{block}</p>}
   <div className="ch-tabs" aria-label="渠道视图"><button aria-pressed={mode==='customers'} onClick={()=>setMode('customers')}>客户</button><button aria-pressed={mode==='channels'} onClick={()=>setMode('channels')}><Mark k="people"/>渠道联系人</button></div>
   <CustomerLedger account={account} addCustomerRequest={addCustomerRequest} view={mode} onView={setMode} people={nodes} onEditPerson={open} onAddChild={person=>open(fresh(person.id))} canEdit={ready&&nodes.length<MAX_PEOPLE}/>
+  <Transfer account={account} exportOnly/>
   <div className="ch-privacy">导入台账与手工关系仅保存在当前设备的 Web App，不上传或跨设备同步。</div>
   {notice&&<p className="ch-toast" role="status">{notice}</p>}
   <dialog className="ch-dialog" ref={dlg} onCancel={close} onClick={e=>{if(e.target===dlg.current)close()}} aria-labelledby="ch-dialog-title">

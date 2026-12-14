@@ -53,3 +53,6 @@ button.net-node{cursor:pointer;text-decoration:underline;text-underline-offset:.
 .customer-heading,.customer-edit{margin:12px 0;padding:14px;border:1px solid #d9e0ed;border-radius:12px;background:#f8faff}.customer-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.customer-heading p{margin:4px 0;font-size:.86em}.customer-edit{max-width:680px}.customer-edit .net-actions{margin-top:12px}.customer-next{white-space:pre-wrap;overflow-wrap:anywhere}.customer-edit input,.customer-edit select,.customer-edit textarea{min-width:0;max-width:100%}
 
 .ch-head-actions{display:flex;flex:0 0 auto;gap:8px;flex-wrap:wrap}.ch-head-actions button{white-space:nowrap;justify-content:center}.ch-head>div:first-child{min-width:0}@media(max-width:680px){.ch-head{flex-direction:column}.ch-head-actions{width:100%}.ch-head-actions .primary{flex:1;min-height:44px}}
+.client-transfer{margin-top:12px;padding:12px 14px;border:1px solid #dce7f2;background:white;border-radius:10px}
+.client-transfer summary{cursor:pointer;font-weight:650;min-height:38px}
+.client-transfer p{margin:7px 0;color:#526681;font-size:.86rem;line-height:1.6}
