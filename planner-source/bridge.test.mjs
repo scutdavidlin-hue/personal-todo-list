@@ -6,6 +6,7 @@ let authURL='';
 globalThis.location={origin:'https://example.test',assign(v){authURL=v}};
 globalThis.window={TASK_SYNC_CONFIG:{supabaseUrl:'https://fixture-test.supabase.co',supabaseAnonKey:'synthetic-key-not-a-real-credential'}};
 const sent=[];
+let holdSchedule;
 const task={id:'task-1',title:'Fixture task',notes:'Synthetic note',dueDate:'2026-12-14',status:'open'};
 const fixtureGoal={id:'goal-1',title:'Fixture goal',type:'LongTermItem',status:'Thinking',horizon:'long',notes:'Synthetic memo',description:'Synthetic next step',original_input:'personal-os-planner-goal-v1'};
 const event={id:'event-1',summary:'Fixture event',start:{dateTime:'2026-12-14T09:30:00+08:00'},end:{dateTime:'2026-12-14T10:00:00+08:00'}};
@@ -16,6 +17,7 @@ globalThis.fetch=async(u,opts={})=>{
  assert.equal(new Headers(opts.headers).get('Authorization'),'Bearer synthetic-test-token');
  sent.push({path,verb,body,headers:new Headers(opts.headers)});
  if(path.endsWith('google-tasks'))return Response.json(verb==='GET'?{tasks:[task]}:{task});
+ if(path.endsWith('task-scheduler')&&verb==='GET'&&holdSchedule){await holdSchedule;return Response.json({schedules:[{google_task_id:'task-1',scheduled_date:'2026-12-15'}]})}
  if(path.endsWith('task-scheduler'))return Response.json(verb==='GET'?{schedules:[]}:{date_from:body.date_from,date_to:body.date_to,events:[event]});
  if(path.endsWith('task_context_links'))return Response.json(verb==='GET'?[]:[{google_task_id:'task-1',goal_plan_id:'goal-1'}]);
  if(path.endsWith('goals_plans'))return Response.json(verb==='GET'?[fixtureGoal,{...fixtureGoal,id:'legacy',original_input:'old data'}]:[fixtureGoal]);
@@ -27,6 +29,16 @@ assert.equal(await b.session(),false);assert.equal(sent.length,0);
 localStorage.setItem('task-sync-auth-session-v1',JSON.stringify({access_token:'synthetic-test-token',expires_at:Math.floor(Date.now()/1000)+1000}));
 assert.equal(await b.session(),true);
 assert.equal((await b.tasks())[0].date,'2026-12-14');
+let releaseSchedule, signalCore;
+holdSchedule=new Promise(r=>{releaseSchedule=r});
+const core=new Promise(r=>{signalCore=r});
+const enriched=b.tasks(signalCore);
+assert.equal((await core)[0].date,'2026-12-14');
+assert.equal((await core)[0].scheduledDate,'');
+releaseSchedule();
+assert.equal((await enriched)[0].scheduledDate,'2026-12-15');
+holdSchedule=null;
+
 const day=await b.calendar('2026-12-14','2026-12-16');
 assert.deepEqual(day.items[0].days,['2026-12-14']);assert.equal(day.items[0].time,'09:30');
 assert.deepEqual((await b.goals()).map(x=>x.id),['goal-1']);
