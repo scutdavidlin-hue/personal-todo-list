@@ -799,8 +799,44 @@ Deno.serve(async (request) => {
       return await runAuditedCreate(request, user.id, input);
     }
     if (request.method === "PATCH" && (input.action === "complete" || input.action === "reopen")) {
-      const id = String(input.task_id || input.id || ""); const action = input.action === "complete" ? "complete" : "reopen";
-      return await runAuditedMutation(request, user.id, action, id, input, async (activity, recordOld) => { const expectedStatus = action === "complete" ? "completed" : "open"; const oldTask = await getTaskView(user.id, id); verifyExpectedTaskVersion(oldTask, input); if (!activity.old_value) await recordOld(oldTask); if (oldTask.status !== expectedStatus) await patchTask(user.id, id, { ...(oldTask.status === "cancelled" ? { notes: oldTask.notes, originalIntent: oldTask.originalIntent } : {}), status: expectedStatus }); const writtenTask = await getTaskView(user.id, id); verifyLifecycleStatus(writtenTask, expectedStatus); let projection = await schedulerSync("sync_task", id); if(action === "complete"){const series=await schedulerSync("advance_series",id);if(series.success === false)projection={...projection,success:false,code:series.code || "SERIES_PENDING"};else projection={...projection,series};} const task = await getTaskView(user.id, id); return { task, projection, projection_error: projection.success === true && projection.sync_required !== true ? null : projection, changed: oldTask.status !== expectedStatus }; });
+      const id = String(input.task_id || input.id || "");
+      const action = input.action === "complete" ? "complete" : "reopen";
+      return await runAuditedMutation(request, user.id, action, id, input, async (activity, recordOld) => {
+        const expectedStatus = action === "complete" ? "completed" : "open";
+        const google = await context(user.id);
+        const oldTask = await getTaskView(user.id, id, google);
+        if (oldTask.id !== id) throw new ApiError("任务身份不一致，未修改。", 503, "WRITE_UNVERIFIED");
+        verifyExpectedTaskVersion(oldTask, input);
+        if (!activity.old_value) await recordOld(oldTask);
+
+        const changed = oldTask.status !== expectedStatus;
+        if (changed) {
+          const echoed = await patchTask(user.id, id, {
+            ...(oldTask.status === "cancelled" ? { notes: oldTask.notes, originalIntent: oldTask.originalIntent } : {}),
+            status: expectedStatus,
+          }, false, google);
+          // A matching, complete echo is enough to begin Calendar projection;
+          // if its identity or state is uncertain, check directly first.
+          const echoExact = echoed.id === id && !!echoed.title && echoed.status === expectedStatus &&
+            (expectedStatus === "completed" ? !!echoed.completedAt : !echoed.completedAt);
+          if (!echoExact) {
+            const writtenTask = await getTaskView(user.id, id, google);
+            if (writtenTask.id !== id) throw new ApiError("任务身份未核实。", 503, "WRITE_UNVERIFIED");
+            verifyLifecycleStatus(writtenTask, expectedStatus);
+          }
+        }
+        let projection = await schedulerSync("sync_task", id);
+        if (action === "complete") {
+          const series = await schedulerSync("advance_series", id);
+          projection = series.success === false
+            ? { ...projection, success: false, code: series.code || "SERIES_PENDING" }
+            : { ...projection, series };
+        }
+        const task = await getTaskView(user.id, id, google);
+        if (task.id !== id) throw new ApiError("任务身份未核实。", 503, "WRITE_UNVERIFIED");
+        verifyLifecycleStatus(task, expectedStatus);
+        return { task, projection, projection_error: projection.success === true && projection.sync_required !== true ? null : projection, changed };
+      });
     }
     if (request.method === "PATCH" && input.action === "cancel") {
       const id = String(input.task_id || input.id || "");
