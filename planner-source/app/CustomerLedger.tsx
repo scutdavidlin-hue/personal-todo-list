@@ -1,5 +1,5 @@
 'use client';
-import {useEffect,useMemo,useRef,useState} from 'react';
+import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {parseWorkbook} from './workbook.mjs';
 import type {Ledger} from './workbook.mjs';
 import {canonical,levels,pathsTo,searchCompany,stages} from './channel-core.mjs';
@@ -7,6 +7,10 @@ import type {Person} from './channel-core.mjs';
 import {Line,PersonalPath} from './NetworkPath';
 import {countOrder,parseFollowups,priorities,statuses} from './customer-followup.mjs';
 import type {CustomerFollowup} from './customer-followup.mjs';
+import FollowBoard from './FollowBoard';
+import CustomerProjects from './CustomerProjects';
+import {isCooperative} from './customer-projects.mjs';
+import {addHistory,validDate} from './follow-board.mjs';
 const emptyFollowup=(id='',name=''):CustomerFollowup=>({id,name,source:'',status:'new',priority:'normal',progress:'',next:'',date:''});
 const bindId=(c:Ledger['channels'][number],e:Ledger['channels'][number]['entries'][number])=>JSON.stringify([c.id,e.row,e.background,e.region,e.type]);
 const norm=(s:string)=>s.normalize('NFKC').trim().toLowerCase();
@@ -35,6 +39,8 @@ export default function CustomerLedger({account,addCustomerRequest,view,onView,p
  const followKey='personal-os-customer-followups-v1:'+account;
  const [followups,setFollowups]=useState<Record<string,CustomerFollowup>>({}),[followReady,setFollowReady]=useState(false);
  const [draft,setDraft]=useState<CustomerFollowup|null>(null),[followError,setFollowError]=useState('');
+ const [quickRequest,setQuickRequest]=useState<CustomerFollowup|null>(null);
+ const consumeQuick=useCallback(()=>setQuickRequest(null),[]);
  const editCard=useRef<HTMLElement>(null);
  const openedRequest=useRef(0);
  useEffect(()=>{
@@ -65,6 +71,15 @@ export default function CustomerLedger({account,addCustomerRequest,view,onView,p
   }catch{setFollowError('未能保存，已保留表单内容。')}
  }
 
+ function saveQuickCustomer(id:string,name:string,note:string,date:string){
+  if(!followReady||!validDate(date))throw Error('not ready');
+  const current=parseFollowups(localStorage.getItem(followKey)),old=current[id]||emptyFollowup(id,name);
+  const history=addHistory(old.history,note,date,new Date().toISOString());
+  if(old.next&&!old.history?.length)history.push({note:old.next,date:old.date,at:''});
+  const next={...current,[id]:{...old,next:note,date,history}};
+  localStorage.setItem(followKey,JSON.stringify(next));setFollowups(next);
+ }
+
  useEffect(()=>{
   try{
    const val=localStorage.getItem(key);
@@ -80,7 +95,7 @@ export default function CustomerLedger({account,addCustomerRequest,view,onView,p
   return map;
  },[data]);
  const [target,setTarget]=useState<{view:typeof view;id:string;name:string}|null>(null);
- useEffect(()=>{if(target?.view===view){setShow(target.id);setQ(target.name);setFilter('');setTarget(null)}},[target,view]);
+ useEffect(()=>{if(target?.view===view){setShow(target.id);setQ(target.name);setFilter('');setTarget(null);requestAnimationFrame(()=>document.getElementById('ledger-'+target.id)?.scrollIntoView({block:'start'}))}},[target,view]);
  function go(next:typeof view,id:string,name:string){setTarget({view:next,id,name});onView(next)}
  async function choose(file:File|undefined){
   if(!file||phase!=='ready')return;
@@ -121,7 +136,7 @@ export default function CustomerLedger({account,addCustomerRequest,view,onView,p
    {down.length>0&&<><h4 className="net-subhead">已记录的下游</h4>{down.map(child=><Line key={child.id} nodes={[{title:p.name},{title:child.name,meta:stages[child.status],onClick:()=>onEditPerson(child)}]} dashed={child.status==='clue'} label="已记录的下游关系"/>)}</>}
   </div>
  }
- return <div className="ledger">
+ return <><FollowBoard account={account} people={people} customers={Object.values(followups)} quickRequest={quickRequest} onConsumeRequest={consumeQuick} onSaveCustomer={saveQuickCustomer} onRecord={(kind,id,name)=>{if(kind==='customer')go('customers',id,name);else{const p=people.find(x=>x.id===id);if(p)onEditPerson(p)}}}/><div className="ledger">
    <div className="ledger-top"><div><b>{view==='customers'?'按客户找引荐':'按渠道看客户'}</b><p>{data?data.channels.length+' 个渠道 · '+data.customers.length+' 家客户':'导入你已有的渠道与客户 Excel，保留台账上的来源和项目记录。'}</p></div>
    <input hidden ref={upload} type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={e=>void choose(e.target.files?.[0])}/>
    <button className="subtle" type="button" disabled={phase!=='ready'||busy} onClick={()=>upload.current?.click()}>{busy?'正在本机读取…':data?'更新 Excel':'导入 Excel'}</button></div>
@@ -159,12 +174,14 @@ export default function CustomerLedger({account,addCustomerRequest,view,onView,p
     {view==='customers'&&standaloneRoutes.length>0&&<div className="net-section"><b>仅有手工引荐记录的企业</b>{standaloneRoutes.map(path=><PersonalPath key={path.map(p=>p.id).join('/')} path={path} onPerson={onEditPerson} customer={path.at(-1)?.company}/>)}</div>}
     <ul className="ledger-list">{view==='customers'?customers.slice(0,limit).map(c=>{
       const f=followups[c.id],source=people.find(p=>p.id===f?.source);
-      return       <li key={c.id}><button className="ledger-row" aria-expanded={show===c.id} onClick={()=>setShow(show===c.id?'':c.id)}><span><b>{c.name}</b><small>{f?stacked([statuses[f.status],source?.name||'来源待核',f.date]):stacked([...new Set(c.entries.map(e=>e.stage)),c.entries.length>1?c.entries.length+' 条项目记录':''])}</small>{f?.next&&<small className="customer-next">下一步：{f.next}</small>}</span><span className="ch-pill">{f?priorities[f.priority]:c.channelIds.some(id=>channelMap.get(id)?.entries.length===1)?c.channelIds.length+' 个渠道候选':c.channelIds.length?'同名待核':'渠道待核'}</span></button>
+      return       <li key={c.id} id={'ledger-'+c.id}><button className="ledger-row" aria-expanded={show===c.id} onClick={()=>setShow(show===c.id?'':c.id)}><span><b>{c.name}</b><small>{f?stacked([statuses[f.status],source?.name||'来源待核',f.date]):stacked([...new Set(c.entries.map(e=>e.stage)),c.entries.length>1?c.entries.length+' 条项目记录':''])}</small>{f?.next&&<small className="customer-next">下一步：{f.next}</small>}</span><span className="ch-pill">{f?priorities[f.priority]:c.channelIds.some(id=>channelMap.get(id)?.entries.length===1)?c.channelIds.length+' 个渠道候选':c.channelIds.length?'同名待核':'渠道待核'}</span></button>
       {show===c.id&&<div className="ledger-detail">
        {f?.progress&&<p><b>当前进展：</b>{f.progress}</p>}
+       {isCooperative(f?.status,c.entries.flatMap(e=>[e.stage,e.projectStage]))&&<CustomerProjects account={account} customerId={c.id} name={c.name}/>}
+
        {source&&pathsTo(people,source.id,3).map(path=><PersonalPath key={path.map(p=>p.id).join('/')} path={path} customer={c.name} onPerson={onEditPerson}/>)}
        {f?.source&&!source&&<p>原渠道联系人已不可用，原关联仍保留。</p>}
-       <button className="subtle" type="button" disabled={!followReady} onClick={()=>editCustomer(c.id,c.name)}>编辑客户跟进</button>
+       <div className="net-actions"><button className="subtle" type="button" disabled={!followReady} onClick={()=>setQuickRequest(f||emptyFollowup(c.id,c.name))}>记跟进</button><button className="subtle" type="button" disabled={!followReady} onClick={()=>editCustomer(c.id,c.name)}>编辑客户跟进</button></div>
        {c.entries.map(e=><article key={e.row} className="ledger-entry">
        <div className="ledger-route" aria-label="台账关系链">
         {e.links.map(l=>{const ch=channelMap.get(l.id);if(!ch)return null;
@@ -186,7 +203,7 @@ export default function CustomerLedger({account,addCustomerRequest,view,onView,p
       {(()=>{const routes=searchCompany(people,c.name,c.name);return routes.length>0&&<div className="net-section"><b>我记录的引荐路径</b>{routes.map(path=><PersonalPath key={path.map(p=>p.id).join('/')} path={path} onPerson={onEditPerson} customer={c.name}/>)}</div>})()}
       </div>}</li>}):channels.slice(0,limit).map(c=>{
        const related=customersByChannel.get(c.id)||[];
-       return <li key={c.id}><button className="ledger-row" aria-expanded={show===c.id} onClick={()=>setShow(show===c.id?'':c.id)}><span><b>{c.name}</b><small>{stacked(c.entries.flatMap(e=>[e.background,e.stage]).slice(0,3))}</small></span><span className="ch-pill">{related.length} 家客户{c.entries.length>1?' · 同名待核':''}</span></button>
+       return <li key={c.id} id={'ledger-'+c.id}><button className="ledger-row" aria-expanded={show===c.id} onClick={()=>setShow(show===c.id?'':c.id)}><span><b>{c.name}</b><small>{stacked(c.entries.flatMap(e=>[e.background,e.stage]).slice(0,3))}</small></span><span className="ch-pill">{related.length} 家客户{c.entries.length>1?' · 同名待核':''}</span></button>
        {show===c.id&&<div className="ledger-detail">{c.entries.map(e=>{const id=bindId(c,e),person=people.find(p=>p.id===bindings[id]);return <article className="ledger-entry" key={e.row}>
        <h4 className="net-subhead">上游 · 本人关系</h4>
        {person?<>{personDetails(person)}<button type="button" className="subtle" onClick={()=>unbind(id)}>取消与联系人的关联</button></>:<Line dashed label="与我的关系待确认" nodes={[{title:'与我的关系待确认'},{title:c.name,meta:'Excel 台账渠道'}]}/>}
@@ -199,5 +216,5 @@ export default function CustomerLedger({account,addCustomerRequest,view,onView,p
        <div className="ledger-linked"><b>关联客户</b>{c.entries.length>1&&<p>这里只按台账名称汇总，未确认同名记录是同一位渠道。</p>}{!related.length?<p>台账暂无匹配到这个渠道的客户。</p>:related.map(x=><Line key={x.id} dashed={c.entries.length>1} label="渠道可触达客户（台账线索）" nodes={[{title:c.name,meta:'来源渠道'},{title:x.name,meta:'关联客户',onClick:()=>go('customers',x.id,x.name)}]}/>)}</div></div>}</li>})}</ul>
     {(count>limit||view==='channels'&&manual.length>limit)&&<button className="subtle ledger-more" onClick={()=>setLimit(limit+25)}>显示更多</button>}
    </>}
- </div>
+ </div></>
 }
