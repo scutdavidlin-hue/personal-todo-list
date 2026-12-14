@@ -62,3 +62,9 @@ dialog{width:min(440px,calc(100% - 28px));border:1px solid #d8e1f0;border-radius
 @keyframes pos-write-spin{to{transform:rotate(1turn)}}
 @media(prefers-reduced-motion:reduce){.write-spinner{animation:none}}
 .write-feedback>div span{white-space:normal;overflow-wrap:anywhere}
+
+.entry-preview .entry-placeholders>span{display:block;min-height:43px;border:1px solid #e2e8f6;border-radius:8px;background:#f5f7fc}
+.entry-preview .entry-lines{display:grid;gap:12px;margin:14px 0 5px}
+.entry-preview .entry-lines>span{height:14px;border-radius:7px;background:#e9eef8}
+.entry-preview .entry-lines>span:nth-child(2){width:78%}
+.entry-preview .entry-lines>span:nth-child(3){width:53%}
