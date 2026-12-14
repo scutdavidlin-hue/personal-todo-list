@@ -3,6 +3,8 @@ import {useEffect,useRef,useState} from 'react';
 import Channels from './Channels';
 import {TASK_TITLE_LIMIT,normalizeTitle,titleLength,splitTitleOverflow,taskChanges,canSaveTitle} from '../public/task-editor-core.mjs';
 
+import {snapshotPrevious,validFollowUpDate,type Previous} from '../public/follow-up-core.mjs';
+
 type View='calendar'|'tasks'|'goals'|'channels';
 type IconName='today'|'inbox'|'plans'|'runs'|'logo'|'star'|'plus'|'check'|'calendar'|'more'|'play'|'close'|'clock'|'reset'|'chevron'|'voice'|'edit'|'channel';
 const drawings:Record<IconName,React.ReactNode> = {
@@ -26,7 +28,7 @@ const drawings:Record<IconName,React.ReactNode> = {
  edit:<path d="m5 15-1 5 5-1L20 8l-4-4Zm9-9 4 4"/>,
 };
 function Icon({name,size=21}:{name:IconName,size?:number}) {return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{drawings[name]}</svg>}
-type Task={id:string,title:string,note:string,date:string,time?:string,scheduledDate?:string,projection?:string,originalTitle?:string,originalNote?:string,originalDate?:string,mutationKey?:string,star?:boolean,done?:boolean,goal?:string};
+type Task={id:string,title:string,note:string,date:string,time?:string,scheduledDate?:string,projection?:string,originalTitle?:string,originalNote?:string,originalDate?:string,mutationKey?:string,star?:boolean,done?:boolean,goal?:string,followUpOf?:string,previous?:Previous|null,completedDate?:string};
 type Goal={id:string,title:string,scope:string,note:string,next:string};
 type Entry={id:string,title:string,days:string[],time:string,length:string,projected:boolean};
 type Bridge={session():Promise<boolean>;account():string;login():void;tasks():Promise<Task[]>;calendar(from:string,to:string):Promise<{items:Entry[],partial:boolean}>;saveTask(t:Task):Promise<{linked:boolean}>;goals():Promise<Goal[]>;saveGoal(g:Goal):Promise<void>;complete(id:string,on:boolean):Promise<unknown>;star(id:string,on:boolean):void};
@@ -46,6 +48,7 @@ export default function Page(){
  const [today,setToday]=useState(todayISO),[month,setMonth]=useState(()=>todayISO().slice(0,7)),[day,setDay]=useState(todayISO),[span,setSpan]=useState<'week'|'month'>('month');
  const [filter,setFilter]=useState<'month'|'week'|'star'|'done'|'unscheduled'>('month'),[task,setTask]=useState<Task|null>(null),[goal,setGoal]=useState<Goal|null>(null),[event,setEvent]=useState<Entry|null>(null),[toast,setToast]=useState('');
  const [status,setStatus]=useState<'checking'|'login'|'ready'|'error'>('checking'),[refreshTick,setRefreshTick]=useState(0),[taskState,setTaskState]=useState(''),[calState,setCalState]=useState(''),[goalState,setGoalState]=useState(''),[busy,setBusy]=useState(false),[fault,setFault]=useState(''),[discard,setDiscard]=useState(false),[composing,setComposing]=useState(false);
+ const [justDone,setJustDone]=useState<Task|null>(null);
  useEffect(()=>{
   if('serviceWorker' in navigator)void navigator.serviceWorker.register('/personal-todo-list/sw.js',{updateViaCache:'none'}).catch(()=>{});
   const url=new URL(window.location.href);
@@ -113,6 +116,10 @@ export default function Page(){
 
  useEffect(()=>{const key=(e:KeyboardEvent)=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();if(status==='ready'&&view!=='channels'&&!task&&!goal&&!event)setTask(blankTask(view==='calendar'?day:''))}};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key)},[view,day,task,goal,event,status]);
  const active=tasks.filter(t=>!t.done);
+ const predecessor=task&&tasks.find(t=>t.id===(task.followUpOf||task.previous?.id));
+ const previousNote=predecessor?predecessor.note:(task?.previous?.note||'');
+ const sequels=task?.id?tasks.filter(t=>t.followUpOf===task.id).sort((a,b)=>(a.date||'9999').localeCompare(b.date||'9999')):[];
+ const draftingFollowUp=Boolean(task&&!task.id&&task.previous);
  const dateTasks=active.filter(t=>(t.scheduledDate||t.date)===day);
  const realEvents=events.filter(e=>!e.projected);
  const dateEvents=realEvents.filter(t=>t.days.includes(day)).sort((a,b)=>a.time.localeCompare(b.time));
@@ -135,7 +142,7 @@ export default function Page(){
  const titles={calendar:'把接下来排清楚。',tasks:'任务清单',goals:'想长期做的事。',channels:'人到企业，路径看得见。'};
  const desc={calendar:'同一张日历，看清日程和到期任务。',tasks:'照着日期往下看，知道这周和接下来一个月要做什么。',goals:'像备忘录一样记下方向；想清楚了，再把下一步变成待办。',channels:'点客户看来源链，点渠道联系人看上下游。'};
  function close(){setTask(null);setGoal(null);setEvent(null);setFault('');setDiscard(false);setComposing(false)}
- function requestClose(){if(operation.current)return;if(task&&(task.id?Object.keys(taskChanges(task)).length>0:!!(task.title.trim()||task.note.trim()))){setDiscard(true);return}close()}
+ function requestClose(){if(operation.current)return;if(task&&(task.id?Object.keys(taskChanges(task)).length>0:!!(task.title.trim()||task.note.trim()||(task.previous&&task.date)))){setDiscard(true);return}close()}
  function moveOverflow(){if(!task)return;const {head,tail}=splitTitleOverflow(task.title);if(!tail)return;setTask({...task,title:head,note:task.note?task.note+'\n\n'+tail:tail});setFault('');setToast('多出的文字已移到备注，保存前可以再检查。')}
 
  function switchView(v:View){close();setView(v);window.scrollTo({top:0,behavior:'instant'})}
@@ -146,22 +153,27 @@ export default function Page(){
   catch(e){setFault(errText(e));setToast('未完成：'+errText(e));if(authError(e))setStatus('login')}
   finally{operation.current=false;setBusy(false)}
  }
+ function nextTask(t:Task){
+  try{const previous=snapshotPrevious(t);close();setTask({...blankTask(''),previous,followUpOf:t.id});if(t.id===justDone?.id)setJustDone(null)}
+  catch(e){setToast(errText(e))}
+ }
  function saveTask(e:React.FormEvent){
   e.preventDefault();if(!task||composing)return;
   if(!canSaveTitle(task)){setFault('任务名称最多 200 字。可以把超出部分移到备注，文字不会丢。');titleRef.current?.focus();return}
+  if(draftingFollowUp&&!validFollowUpDate(task.date)){setFault('先选跟进日期。');return}
   const t={...task,title:normalizeTitle(task.title)};
   if(t.id&&!Object.keys(taskChanges(t)).length){close();return}
-  void operate(async c=>{const r=await c.saveTask(t);return r.linked?'任务已保存到 Google Tasks':'任务已保存，未能建立目标关联，请勿重复创建'});
+  void operate(async c=>{const r=await c.saveTask(t);return r.linked?(draftingFollowUp?'下一步已安排，原任务保持不变':'任务已保存到 Google Tasks'):'任务已保存，未能建立目标关联，请勿重复创建'});
  }
  function saveGoal(e:React.FormEvent){e.preventDefault();if(!goal?.title.trim())return;const g={...goal,title:goal.title.trim()};void operate(async c=>{await c.saveGoal(g);return '目标备忘已保存'})}
  function step(g:Goal){const old=tasks.find(t=>t.goal===g.id&&!t.done);close();setTask(old?editTask(old):{...blankTask(''),title:g.next,goal:g.id})}
  function toggle(t:Task,key:'star'|'done'){
   if(key==='star'){try{bridge.current?.star(t.id,!t.star);setTasks(a=>a.map(x=>x.id===t.id?{...x,star:!x.star}:x));setToast(t.star?'已取消本机星标':'已添加本机星标')}catch(e){setToast(errText(e))}}
-  else void operate(async c=>{await c.complete(t.id,!t.done);return t.done?'已恢复待办':'已在 Google Tasks 标记完成'},false);
+  else void operate(async c=>{await c.complete(t.id,!t.done);if(!t.done){setJustDone({...t,done:true,completedDate:todayISO()})}else if(justDone?.id===t.id){setJustDone(null)}return t.done?'已恢复待办':'已在 Google Tasks 标记完成'},false);
  }
  function selectDate(d:string){setDay(d);setMonth(d.slice(0,7))}
  function move(n:number){if(span==='week'){selectDate(plus(day,n*7));return}const d=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5))-1+n,1));selectDate(ymd(d))}
- function taskRow(t:Task){return <div className="task new-task" key={t.id}><button disabled={busy} className={'task-check '+(t.done?'checked':'')} aria-label={(t.done?'恢复：':'完成：')+t.title} onClick={()=>toggle(t,'done')}>{t.done&&<Icon name="check" size={14}/>}</button><button className="task-link" onClick={()=>setTask(editTask(t))}><strong>{t.title}</strong>{t.note&&<span>{t.note}</span>}</button><button className={'icon-button star '+(t.star?'starred':'')} aria-label={(t.star?'取消星标：':'加星标：')+t.title} aria-pressed={!!t.star} onClick={()=>toggle(t,'star')}><Icon name="star" size={20}/></button></div>}
+ function taskRow(t:Task){return <div className="task new-task" key={t.id}><button disabled={busy} className={'task-check '+(t.done?'checked':'')} aria-label={(t.done?'恢复：':'完成：')+t.title} onClick={()=>toggle(t,'done')}>{t.done&&<Icon name="check" size={14}/>}</button><button className="task-link" onClick={()=>setTask(editTask(t))}><strong>{t.title}</strong>{t.followUpOf&&<small className="follow-up-tag">跟进待办</small>}{t.note&&<span>{t.note}</span>}</button><button className={'icon-button star '+(t.star?'starred':'')} aria-label={(t.star?'取消星标：':'加星标：')+t.title} aria-pressed={!!t.star} onClick={()=>toggle(t,'star')}><Icon name="star" size={20}/></button></div>}
  return <div className="shell"><aside className="rail">
   <div className="brand"><div className="mark live-mark"><img src={ROOT+'brand-orbit-v4.png'} alt="" width={44} height={44}/></div><div><strong>Personal OS</strong><small>个人规划工作台</small></div></div>
   <div className="nav-label">规划空间</div><nav aria-label="主导航">{nav.map(s=><button key={s.id} className={view===s.id?'selected':''} onClick={()=>switchView(s.id)} aria-current={view===s.id?'page':undefined}><Icon name={s.icon}/><span>{s.label}</span></button>)}</nav>
@@ -173,6 +185,7 @@ export default function Page(){
    <div className="heading planner-heading live-heading"><div><div className="eyebrow">PERSONAL OS <span>/</span> 规划工作台</div><h1>{titles[view]}</h1><p>{desc[view]}</p></div><div className="hero-art"><img className="header-logo" src={ROOT+'brand-orbit-v4.png'} alt="" width={120} height={120}/></div></div>
   {status!=='ready'&&<section className="auth-card"><img src={ROOT+'brand-orbit-v4.png'} alt="" width={86} height={86}/><h2>{status==='checking'?'正在连接你的工作台':status==='error'?'暂未连接到工作台':'登录后查看你的日历和任务'}</h2><p>{fault||'复用 Personal OS 原有的 Google 账号，不导入副本。'}</p>{status==='login'&&<button className="primary" onClick={reconnect}>使用原有 Google 登录</button>}{status==='error'&&<button className="primary" onClick={()=>window.location.reload()}>重试连接</button>}</section>}
   {status==='ready'&&view!=='channels'&&<div className="sync-strip" role="status"><span>{taskState}</span>{view==='calendar'&&<span>{calState}</span>}<button className="textbtn" disabled={busy} onClick={requestRefresh}>刷新</button></div>}
+  {status==='ready'&&justDone&&(view==='calendar'||view==='tasks')&&<div className="follow-up-nudge" role="status"><div><strong>已完成</strong><span>{justDone.title}</span></div><button className="subtle" onClick={()=>nextTask(tasks.find(t=>t.id===justDone.id&&t.done)||justDone)}>安排下一步</button><button className="icon-button" aria-label="关闭完成提示" onClick={()=>setJustDone(null)}><Icon name="close" size={18}/></button></div>}
   {status==='ready'&&view==='calendar'&&<div className="calendar-layout">
    <section className="calendar-card" aria-label="日历">
     <div className="calendar-toolbar"><div><span className="cal-kicker">规划视图</span><h2>{monthLabel(month)}</h2></div><div className="calendar-controls"><div className="segments" aria-label="日历视图"><button aria-pressed={span==='month'} onClick={()=>setSpan('month')}>月</button><button aria-pressed={span==='week'} onClick={()=>setSpan('week')}>周</button></div><button className="icon-button prev" aria-label="上一段" onClick={()=>move(-1)}><Icon name="chevron" size={19}/></button><button className="icon-button" aria-label="下一段" onClick={()=>move(1)}><Icon name="chevron" size={19}/></button></div></div>
@@ -196,14 +209,17 @@ export default function Page(){
   <footer><span>Personal OS</span><span>·</span><span>北京时间 · 星标保存在当前设备</span></footer>
   </main></div>
  <dialog ref={dlg} className={task?'task-editor':undefined} onCancel={e=>{e.preventDefault();requestClose()}} onClick={e=>{if(e.target===dlg.current&&!task)requestClose()}} aria-labelledby="dialog-title"><div className="dialog-inner"><button className="icon-button dismiss" aria-label="关闭" disabled={busy} onClick={requestClose}><Icon name="close"/></button>
- {task?<form onSubmit={saveTask} className="task-editor-form"><span className="eyebrow">TASK</span><h2 id="dialog-title">{task.id?'任务详情':'记一件事'}</h2>
- <div className="form-fields"><div className="title-editor"><label htmlFor="task-title">任务名称</label><textarea id="task-title" ref={titleRef} rows={3} required aria-describedby="task-title-hint" aria-invalid={titleLength(task.title)>TASK_TITLE_LIMIT&&!canSaveTitle(task)} value={task.title} readOnly={busy} onCompositionStart={()=>setComposing(true)} onCompositionEnd={()=>setComposing(false)} onChange={e=>{setTask({...task,title:e.target.value});setFault('')}} placeholder="写下一件要做的事"/>
+ {task?<form onSubmit={saveTask} className="task-editor-form"><span className="eyebrow">TASK</span><h2 id="dialog-title">{task.id?'任务详情':draftingFollowUp?'安排下一步':'记一件事'}</h2>
+ {(predecessor||task.previous)&&<section className="task-lineage" aria-label="上一步"><span className="cal-kicker">上一步</span><strong>{predecessor?.title||task.previous?.title}</strong><small>{predecessor?(predecessor.done?('已完成'+(predecessor.completedDate?' · '+predecessor.completedDate:'')):'原任务待办'):(task.previous?.status+' · 保存时记录')}</small>{previousNote&&<p>{previousNote}</p>}{task.id&&!predecessor&&task.previous&&<small>暂时打不开原任务，以上为安排跟进时保留的记录。</small>}{predecessor&&task.id&&<button className="textbtn" type="button" disabled={busy} onClick={()=>{if(Object.keys(taskChanges(task)).length){setFault('请先保存当前改动，再打开上一步。');return}setDiscard(false);setFault('');setTask(editTask(predecessor))}}>查看原任务 <Icon name="chevron" size={14}/></button>}</section>}
+ <div className="form-fields"><div className="title-editor"><label htmlFor="task-title">{draftingFollowUp?'下一步做什么':'任务名称'}</label><textarea id="task-title" ref={titleRef} rows={3} required aria-describedby="task-title-hint" aria-invalid={titleLength(task.title)>TASK_TITLE_LIMIT&&!canSaveTitle(task)} value={task.title} readOnly={busy} onCompositionStart={()=>setComposing(true)} onCompositionEnd={()=>setComposing(false)} onChange={e=>{setTask({...task,title:e.target.value});setFault('')}} placeholder={draftingFollowUp?'例如：联系对方确认反馈，约定下次会议':'写下一件要做的事'}/>
  <div className="title-hint"><span id="task-title-hint">{titleLength(task.title)>TASK_TITLE_LIMIT?(canSaveTitle(task)?'原有长标题已保留。修改标题时最多 200 字。':'超过 200 字，超出部分可以移到备注。'):'名称最多 200 字，较长的说明可放备注。'}</span><span className={titleLength(task.title)>TASK_TITLE_LIMIT&&!canSaveTitle(task)?'count-over':''}>{titleLength(task.title)} / {TASK_TITLE_LIMIT}</span></div>
  {titleLength(task.title)>TASK_TITLE_LIMIT&&<button className="subtle overflow-note" type="button" onClick={moveOverflow} disabled={busy||composing}>把超出的文字移到备注</button>}</div>
- <label>日期（可留空）<input type="date" value={task.date} readOnly={busy} onChange={e=>setTask({...task,date:e.target.value})}/></label>
+ <label>{draftingFollowUp||task.followUpOf?'跟进日期':'日期（可留空）'}<input type="date" value={task.date} required={draftingFollowUp} readOnly={busy} onChange={e=>setTask({...task,date:e.target.value})}/></label>
+ {draftingFollowUp&&<button type="button" className="subtle follow-up-shortcut" disabled={busy} onClick={()=>setTask({...task,date:plus(today,7)})}>一周后</button>}
  <label>备注<textarea value={task.note} readOnly={busy} onChange={e=>setTask({...task,note:e.target.value})} placeholder="还有什么想记的？"/></label></div>
- {fault&&<p className="form-fault" role="alert">{fault}</p>}
- <div className="task-editor-actions">{discard?<div className="discard-box" role="alert"><strong>改动还没保存。</strong><div><button type="button" className="subtle" onClick={()=>setDiscard(false)}>继续编辑</button><button type="button" className="subtle" onClick={close}>放弃改动</button></div></div>:<button className="primary wide" disabled={busy||composing||!canSaveTitle(task)} type="submit">{busy?'正在保存…':'保存任务'}</button>}</div></form>:
+ {task.id&&<section className="task-lineage" aria-label="下一步安排"><span className="cal-kicker">下一步</span>{sequels.map(next=><button key={next.id} type="button" className="follow-up-linked" disabled={busy} onClick={()=>{if(Object.keys(taskChanges(task)).length){setFault('请先保存当前改动，再打开下一步。');return}setDiscard(false);setFault('');setTask(editTask(next))}}><strong>{next.title}</strong><small>{next.date||'未定日期'} · {next.done?'已完成':'待跟进'}</small><Icon name="chevron" size={16}/></button>)}<button type="button" className="subtle" disabled={busy} onClick={()=>{if(Object.keys(taskChanges(task)).length){setFault('请先保存当前改动，再安排下一步。');return}nextTask(task)}}><Icon name="plus" size={16}/> 安排下一步</button></section>}
+ {fault&&<p className="form-fault"  role="alert">{fault}</p>}
+ <div className="task-editor-actions">{discard?<div className="discard-box" role="alert"><strong>改动还没保存。</strong><div><button type="button" className="subtle" onClick={()=>setDiscard(false)}>继续编辑</button><button type="button" className="subtle" onClick={close}>放弃改动</button></div></div>:<button className="primary wide" disabled={busy||composing||!canSaveTitle(task)} type="submit">{busy?'正在保存…':draftingFollowUp?'保存跟进待办':'保存任务'}</button>}</div></form>:
  goal?<form onSubmit={saveGoal}><span className="eyebrow">LONG-TERM NOTES</span><h2 id="dialog-title">{goal.id?'编辑目标':'写个长期目标'}</h2><div className="form-fields"><label>目标名称<input required value={goal.title} onChange={e=>setGoal({...goal,title:e.target.value})} maxLength={100}/></label><label>大致时间<select value={goal.scope} onChange={e=>setGoal({...goal,scope:e.target.value})}><option value="short">短期</option><option value="medium">中期</option><option value="long">长期</option></select></label><label>随手记<textarea value={goal.note} onChange={e=>setGoal({...goal,note:e.target.value})}/></label><label>想做的下一步（可留空）<input value={goal.next} onChange={e=>setGoal({...goal,next:e.target.value})} maxLength={120}/></label></div><button type="submit" className="primary wide">保存目标</button></form>:
  event?<><span className="eyebrow">Google 日历 · 只读示例</span><h2 id="dialog-title">{event.title}</h2><p>{fmt(day)}，{event.time}{event.length?'–'+event.length:''}</p><p>这条日程来自 Google Calendar，不需要另建待办。</p><button className="subtle" onClick={close}>知道了</button></>:
  null}

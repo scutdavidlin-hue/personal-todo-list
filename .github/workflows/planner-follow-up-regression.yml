@@ -1,0 +1,23 @@
+name: Personal OS planner regression
+on:
+  pull_request:
+    paths:
+      - 'planner/**'
+      - 'planner-source/**'
+      - 'sw.js'
+      - '.github/workflows/planner-follow-up-regression.yml'
+  push:
+    branches: [pos-task-continuity-v8]
+permissions:
+  contents: read
+jobs:
+  planner:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Planner bridge, task continuity, and regression tests
+        run: node --test planner-source/*.test.mjs
