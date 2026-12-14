@@ -14,6 +14,7 @@ export default function Channels({account}:{account:string}){
  const key='personal-os-channels-v1:'+account;
  const [nodes,setNodes]=useState<Person[]>([]),[ready,setReady]=useState(false),[block,setBlock]=useState(''),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const [mode,setMode]=useState<'customers'|'channels'>('customers');
+ const [addCustomerRequest,requestAddCustomer]=useState(0);
  const [edit,setEdit]=useState<Person|null>(null),[remove,setRemove]=useState(false);
  const dlg=useRef<HTMLDialogElement>(null),dialogTitle=useRef<HTMLInputElement>(null);
  useEffect(()=>{
@@ -50,10 +51,10 @@ export default function Channels({account}:{account:string}){
  function viaChoices(exclude:string[]){return <><option value={ME} disabled={exclude.includes(ME)}>我直接认识</option>{allowedParents.map(p=><option key={p.id} value={p.id} disabled={exclude.includes(p.id)}>{p.name} · {chips[depth.get(p.id)||0]}{p.company?' · '+p.company:''}</option>)}</>}
  const firstCurrentRoute=current?pathsTo(nodes,current.id,1)[0]:undefined;
  return <section className="channel-card" aria-label="渠道与客户">
-  <div className="ch-head"><div><span className="cal-kicker">MY NETWORK</span><h2>渠道与客户</h2><p>点客户看来源链，点渠道联系人看上下游。台账线索和已记录的人脉分开显示。</p></div><button className="primary" disabled={!ready||nodes.length>=MAX_PEOPLE} onClick={()=>open(fresh())}><Mark k="plus"/>记一条关系</button></div>
+  <div className="ch-head"><div><span className="cal-kicker">MY NETWORK</span><h2>渠道与客户</h2><p>点客户看来源链，点渠道联系人看上下游。台账线索和已记录的人脉分开显示。</p></div><div className="ch-head-actions"><button type="button" className="primary" onClick={()=>{setMode('customers');requestAddCustomer(n=>n+1)}}><Mark k="plus"/>记一个客户</button><button type="button" className="primary" disabled={!ready||nodes.length>=MAX_PEOPLE} onClick={()=>open(fresh())}><Mark k="plus"/>记一条关系</button></div></div>
   {block&&<p className="ch-warning" role="alert">{block}</p>}
   <div className="ch-tabs" aria-label="渠道视图"><button aria-pressed={mode==='customers'} onClick={()=>setMode('customers')}>客户</button><button aria-pressed={mode==='channels'} onClick={()=>setMode('channels')}><Mark k="people"/>渠道联系人</button></div>
-  <CustomerLedger account={account} view={mode} onView={setMode} people={nodes} onEditPerson={open} onAddChild={person=>open(fresh(person.id))} canEdit={ready&&nodes.length<MAX_PEOPLE}/>
+  <CustomerLedger account={account} addCustomerRequest={addCustomerRequest} view={mode} onView={setMode} people={nodes} onEditPerson={open} onAddChild={person=>open(fresh(person.id))} canEdit={ready&&nodes.length<MAX_PEOPLE}/>
   <div className="ch-privacy">导入台账与手工关系仅保存在当前设备的 Web App，不上传或跨设备同步。</div>
   {notice&&<p className="ch-toast" role="status">{notice}</p>}
   <dialog className="ch-dialog" ref={dlg} onCancel={close} onClick={e=>{if(e.target===dlg.current)close()}} aria-labelledby="ch-dialog-title">
