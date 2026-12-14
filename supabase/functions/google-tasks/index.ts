@@ -634,6 +634,14 @@ async function runAuditedCreate(request: Request, ownerId: string, input: Record
   }
 }
 
+// The provider PATCH returns the updated Task. For a single valid due-date change,
+// use that response in place of the redundant interim GET only if it is a full match.
+function confirmedDatePatchEcho(task: Record<string, unknown> | null, taskId: string, changes: Record<string, unknown>) {
+   return Object.keys(changes).length === 1 &&
+     typeof changes.due === "string" && /^\d{4}-\d{2}-\d{2}$/.test(changes.due) &&
+     task?.id === taskId && task?.dueDate === changes.due && (task?.status === "open" || task?.status === "completed");
+}
+
 async function patchTask(userId: string, id: string, changes: Record<string, unknown>) {
   const google = await context(userId);
   const task = await patchTaskWithContext(google.accessToken, google.tasklist_id, id, changes);
@@ -781,7 +789,28 @@ Deno.serve(async (request) => {
     if (request.method === "PATCH" && input.action === "update") {
       const id = String(input.task_id || input.id || ""); let changes: Record<string, unknown>;
       try { changes = normalizeTaskPatch({ changes: input.changes || {}, clear_fields: input.clear_fields || [] }) as unknown as Record<string, unknown>; } catch (error) { throw new ApiError(error instanceof Error ? error.message : "Invalid Task patch", 400, "INVALID_TASK_PATCH"); }
-      return await runAuditedMutation(request, user.id, "update", id, { ...input, changes }, async (activity, recordOld) => { const oldTask = await getTaskView(user.id, id); verifyExpectedTaskVersion(oldTask, input); if (hasScheduleChanges(changes)) applyTaskSchedulePatch(oldTask.schedule, changes, (changes.due || oldTask.dueDate) as string, { preserveReminderPolicy: input.source === "task_conversation" }); if (!activity.old_value) await recordOld(oldTask); const providerChanges = googleTaskChanges(changes) as Record<string, unknown>; if (Object.keys(providerChanges).length) await patchTask(user.id, id, providerChanges); const writtenTask = await getTaskView(user.id, id); verifyProviderPatch(writtenTask, providerChanges); const projection = await schedulerSync(hasScheduleChanges(changes) ? "update_task" : "sync_task", id, hasScheduleChanges(changes) ? { changes, preserve_reminder_policy: input.source === "task_conversation" } : {}); const task = await getTaskView(user.id, id); return { task, projection, projection_error: projection.success === true && projection.sync_required !== true ? null : projection, changed: true }; });
+      return await runAuditedMutation(request, user.id, "update", id, { ...input, changes }, async (activity, recordOld) => {
+        const oldTask = await getTaskView(user.id, id);
+        verifyExpectedTaskVersion(oldTask, input);
+        const scheduleChanged = hasScheduleChanges(changes);
+        const preserveReminderPolicy = input.source === "task_conversation";
+        if (scheduleChanged) applyTaskSchedulePatch(oldTask.schedule, changes, (changes.due || oldTask.dueDate) as string, { preserveReminderPolicy });
+        if (!activity.old_value) await recordOld(oldTask);
+        const providerChanges = googleTaskChanges(changes) as Record<string, unknown>;
+        const echoed = Object.keys(providerChanges).length ? await patchTask(user.id, id, providerChanges) : null;
+        const dateEchoVerified = confirmedDatePatchEcho(echoed, id, changes);
+        if (!dateEchoVerified) {
+          const writtenTask = await getTaskView(user.id, id);
+          verifyProviderPatch(writtenTask, providerChanges);
+        }
+        const projection = await schedulerSync(scheduleChanged ? "update_task" : "sync_task", id, scheduleChanged ? { changes, preserve_reminder_policy: preserveReminderPolicy } : {});
+        const task = await getTaskView(user.id, id);
+        if (dateEchoVerified) {
+          if (task.id !== id) throw new ApiError("Google Tasks readback did not match the task id", 503, "WRITE_UNVERIFIED");
+          verifyProviderPatch(task, providerChanges);
+        }
+        return { task, projection, projection_error: projection.success === true && projection.sync_required !== true ? null : projection, changed: true };
+      });
     }
     if (request.method === "DELETE") {
       const id = String(input.task_id || input.id || "");
