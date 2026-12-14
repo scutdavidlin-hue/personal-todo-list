@@ -1,0 +1,9 @@
+export type HistoryEntry={note:string;date:string;at:string};
+export type FocusRecord={name:string;note:string;date:string;contact:string;history?:HistoryEntry[]};
+export function validDate(value:string):boolean;
+export function historyOf(value:unknown):HistoryEntry[];
+export function addHistory(old:unknown,note:string,date:string,at:string):HistoryEntry[];
+export function parseFocus(raw:string|null):FocusRecord[];
+export function readBatch(raw:string):FocusRecord[];
+export function mergeFocus(existing:FocusRecord[],incoming:FocusRecord[]):{records:FocusRecord[];added:number;skipped:number};
+export function bucket(date:string,today:string):'due'|'undated'|'future';
