@@ -38,7 +38,7 @@ function byDay<T>(items:T[],days:(item:T)=>string[]){
  for(const item of items)for(const d of days(item)){if(!m.has(d))m.set(d,[]);m.get(d)!.push(item)}
  return m;
 }
-type Bridge={session():Promise<boolean>;account():string;login():void;tasks(onCore?:(rows:Task[])=>void):Promise<Task[]>;calendar(from:string,to:string):Promise<{items:Entry[],partial:boolean}>;saveTask(t:Task):Promise<{linked:boolean,confirmedEdit?:Partial<Task>}>;goals():Promise<Goal[]>;saveGoal(g:Goal):Promise<void>;complete(id:string,on:boolean):Promise<unknown>;star(id:string,on:boolean):void};
+type Bridge={session():Promise<boolean>;account():string;login():void;tasks(onCore?:(rows:Task[])=>void):Promise<Task[]>;calendar(from:string,to:string):Promise<{items:Entry[],partial:boolean}>;saveTask(t:Task):Promise<{linked:boolean,confirmedEdit?:Partial<Task>,confirmedCreate?:string}>;goals():Promise<Goal[]>;saveGoal(g:Goal):Promise<void>;complete(id:string,on:boolean):Promise<unknown>;star(id:string,on:boolean):void};
 const ROOT='/personal-todo-list/planner/';
 const todayISO=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 const nav:{id:View,label:string,icon:IconName}[]=[{id:'calendar',label:'日历',icon:'calendar'},{id:'tasks',label:'任务',icon:'today'},{id:'channels',label:'渠道与客户',icon:'channel'},{id:'goals',label:'长期目标',icon:'plans'}];
@@ -58,6 +58,7 @@ export default function Page(){
  const [status,setStatus]=useState<'checking'|'login'|'ready'|'error'>('checking'),[refreshTick,setRefreshTick]=useState(0),[taskState,setTaskState]=useState(''),[calState,setCalState]=useState(''),[goalState,setGoalState]=useState(''),[busy,setBusy]=useState(false),[fault,setFault]=useState(''),[discard,setDiscard]=useState(false),[composing,setComposing]=useState(false);
  const [justDone,setJustDone]=useState<Task|null>(null);
  const [pendingToggle,setPendingToggle]=useState<{id:string,done:boolean}|null>(null);
+ const [newSave,setNewSave]=useState<{draft:Task,status:'sending'|'retry',error?:string}|null>(null);
  const [editSave,setEditSave]=useState<{draft:Task,status:'sending'|'retry',error?:string}|null>(null);
  const [followUpSave,setFollowUpSave]=useState<{draft:Task,status:'sending'|'retry',error?:string}|null>(null);
  useEffect(()=>{
@@ -212,6 +213,16 @@ export default function Page(){
    setEditSave(null);return '任务修改已保存';
   },false,error=>setEditSave({draft:input,status:'retry',error}));
  }
+ function saveNewTask(draft:Task){
+  if(operation.current||status!=='ready')return;
+  const input={...draft,mutationKey:draft.mutationKey||'planner:'+globalThis.crypto.randomUUID()};
+  close();setNewSave({draft:input,status:'sending'});
+  void operate(async c=>{
+   const result=await c.saveTask(input);
+   if(!result.confirmedCreate)throw new Error('新任务的保存结果尚未确认。');
+   setNewSave(null);return '新任务已保存';
+  },false,error=>setNewSave({draft:input,status:'retry',error}));
+ }
  function saveTask(e:React.FormEvent){
   e.preventDefault();if(!task||composing)return;
   if(!canSaveTitle(task)){setFault('任务名称最多 200 字。可以把超出部分移到备注，文字不会丢。');titleRef.current?.focus();return}
@@ -223,6 +234,10 @@ export default function Page(){
    if(!changes.length){close();return}
    if(editSave){setFault('请先处理前一次任务修改的保存结果。');return}
    saveExistingEdit(t);return
+  }
+  if(!t.goal){
+   if(newSave){setFault('上一条新任务的结果还未确认，请先重试原请求。');return}
+   saveNewTask(t);return
   }
   void operate(async c=>{const r=await c.saveTask(t);return r.linked?'任务已保存到 Google Tasks':'任务已保存，未能建立目标关联，请勿重复创建'});
  }
@@ -267,6 +282,7 @@ export default function Page(){
   </div>}
   {(status==='login'||status==='error')&&<section className="auth-card"><h2>{status==='error'?'暂未连接到工作台':'登录后查看你的日历和任务'}</h2><p>{fault||(status==='login'?'请使用原有的 Google 账号。':'先检查网络，再试一次。')}</p>{status==='login'?<button className="primary" onClick={reconnect}>使用原有 Google 登录</button>:<button className="primary" onClick={()=>window.location.reload()}>重试连接</button>}</section>}
   {status==='ready'&&view!=='channels'&&<div className="sync-strip" role="status"><span>{taskState}</span>{view==='calendar'&&<span>{calState}</span>}<button className="textbtn" disabled={busy} onClick={requestRefresh}>刷新</button></div>}
+  {newSave&&<div className="follow-up-nudge write-feedback" role={newSave.status==='sending'?'status':'alert'}><div><strong>{newSave.status==='sending'?'正在保存新任务…':newSave.error}</strong><span>{newSave.draft.title}{newSave.draft.date?' · '+newSave.draft.date:''}</span></div>{newSave.status==='retry'&&<button className="subtle" disabled={busy||status!=='ready'} onClick={()=>saveNewTask(newSave.draft)}>重试原新建</button>}</div>}
   {editSave&&<div className="follow-up-nudge write-feedback" role={editSave.status==='sending'?'status':'alert'}><div><strong>{editSave.status==='sending'?'正在保存任务修改…':editSave.error}</strong><span>{editSave.draft.title}</span></div>{editSave.status==='retry'&&<button className="subtle" disabled={busy||status!=='ready'} onClick={()=>saveExistingEdit(editSave.draft)}>重试原修改</button>}</div>}
   {followUpSave&&<div className="follow-up-nudge write-feedback" role={followUpSave.status==='sending'?'status':'alert'}><div><strong>{followUpSave.status==='sending'?'正在保存跟进待办…':'保存结果尚未确认'}</strong><span>{followUpSave.status==='sending'?'可以继续查看页面，确认后会提示。':followUpSave.error+'。本页保留了原内容，请勿重新新建。'}</span></div>{followUpSave.status==='retry'&&<button className="subtle" disabled={busy||status!=='ready'} onClick={()=>saveFollowUp(followUpSave.draft)}>重试这条跟进</button>}</div>}
   {status==='ready'&&justDone&&(view==='calendar'||view==='tasks')&&<div className="follow-up-nudge" role="status"><div><strong>已完成</strong><span>{justDone.title}</span></div><button className="subtle" onClick={()=>nextTask(tasks.find(t=>t.id===justDone.id&&t.done)||justDone)}>安排下一步</button><button className="icon-button" aria-label="关闭完成提示" onClick={()=>setJustDone(null)}><Icon name="close" size={18}/></button></div>}

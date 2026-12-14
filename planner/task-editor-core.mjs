@@ -38,3 +38,19 @@ export function verifiedTaskEdit(response, id, changes) {
  }
  return task;
 }
+
+export function verifiedTaskCreate(response, draft) {
+ const task=response?.task;
+ const id=task?.id;
+ const date=String(task?.dueDate||task?.due||task?.date||'').slice(0,10);
+ const verified=typeof id==='string' && id.length>0 && response.receipt?.task_id===id &&
+  response.receipt?.task_save_status==='verified' && task.title===draft.title &&
+  String(task.notes||'').trim()===String(draft.notes||'').trim() && date===(draft.dueDate||'');
+ if(verified && (response.partial===true || response.success===false)){
+  throw new Error('Google Tasks 已确认新任务，但同步尚未完成。请勿重新新建。');
+ }
+ if(!verified || response.success!==true || response.partial===true || response.projection?.success===false || response.projection?.sync_required===true){
+  throw new Error('新任务的保存结果尚未确认。请重试原请求，不要重新新建。');
+ }
+ return id;
+}

@@ -253,10 +253,10 @@ export class TaskCloudClient {
     return this.authenticatedRequest("/functions/v1/task-conversation", { method: "POST", body: JSON.stringify(input) });
   }
 
-  async createTask(task) {
+  async createTask(task, { fullResponse = false } = {}) {
     const idempotencyKey = String(task?.idempotency_key || task?.idempotencyKey || taskMutationKey("create"));
     const result = await this.tasksRequest("POST", { action: "create", task }, "", { idempotencyKey });
-    return result.task;
+    return fullResponse ? result : result.task;
   }
 
   async listTaskLists() {
