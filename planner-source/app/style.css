@@ -68,3 +68,5 @@ dialog{width:min(440px,calc(100% - 28px));border:1px solid #d8e1f0;border-radius
 .entry-preview .entry-lines>span{height:14px;border-radius:7px;background:#e9eef8}
 .entry-preview .entry-lines>span:nth-child(2){width:78%}
 .entry-preview .entry-lines>span:nth-child(3){width:53%}
+
+.task-check.pending-check{opacity:.7}.task-check.pending-check::before{outline:1px dashed currentColor;outline-offset:2px}

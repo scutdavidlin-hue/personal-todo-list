@@ -112,5 +112,5 @@ export function createPlannerBridge(){
   const stored=readStars(owner);
   stored[id]=on;localStorage.setItem('personal-os-planner-stars-v1:'+owner,JSON.stringify(stored));
  }
- return {session,account:()=>owner,login,tasks,calendar,saveTask,goals,saveGoal,complete:(id,on)=>on?client.completeTask(id):client.reopenTask(id),star};
+ return {session,account:()=>owner,login,tasks,calendar,saveTask,goals,saveGoal,complete:(id,on)=>on?client.completeTask(id,true,{fullResponse:true}):client.reopenTask(id,{fullResponse:true}),star};
 }

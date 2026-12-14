@@ -247,19 +247,23 @@ export default function Page(){
    setPendingToggle({id:t.id,done});
    void operate(async c=>{
     try {
-     const applied=await c.complete(t.id,done) as {id?:string,status?:string,done?:boolean,completedAt?:string}|null;
-     if(!applied||applied.id!==t.id||(applied.status!==(done?'completed':'open')&&applied.done!==done))throw new Error('Google Tasks 尚未确认这次状态变化，请先刷新核对。');
+     const r=await c.complete(t.id,done) as {success?:boolean,partial?:boolean,receipt?:{task_save_status?:string},projection?:{success?:boolean,sync_required?:boolean},task?:{id?:string,status?:string}};
+     if(!r?.task||r.task.id!==t.id||r.task.status!==(done?'completed':'open')||r.receipt?.task_save_status!=='verified'){
+      throw new Error('任务状态尚未确认，请刷新核对。');
+     }
+     const partial=r.partial===true||r.success===false||r.projection?.success===false||r.projection?.sync_required===true;
+     if(!partial&&r.success!==true)throw new Error('任务状态尚未确认，请刷新核对。');
      const completedDate=done?todayISO():'';
      setTasks(rows=>rows.map(row=>row.id===t.id?{...row,done,completedDate}:row));
-     if(done)setJustDone({...t,done,completedDate});else if(justDone?.id===t.id)setJustDone(null);
-     return done?'已在 Google Tasks 标记完成':'已恢复待办';
+     if(done&&!partial)setJustDone({...t,done,completedDate});else if(justDone?.id===t.id)setJustDone(null);
+     return partial?(done?'任务已完成，日历待同步':'任务已恢复，日历待同步'):(done?'已在 Google Tasks 标记完成':'已恢复待办');
     } finally {setPendingToggle(null)}
    },false);
   }
  }
  function selectDate(d:string){setDay(d);setMonth(d.slice(0,7))}
  function move(n:number){if(span==='week'){selectDate(plus(day,n*7));return}const d=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5))-1+n,1));selectDate(ymd(d))}
- function taskRow(t:Task){const pending=pendingToggle?.id===t.id?pendingToggle:null;return <div className="task new-task" key={t.id}><button disabled={busy} className={'task-check '+(t.done?'checked':'')} aria-label={(t.done?'恢复：':'完成：')+t.title} aria-busy={!!pending} onClick={()=>toggle(t,'done')}>{pending?<span className="write-spinner" aria-hidden="true"/>:t.done&&<Icon name="check" size={14}/>}</button><button className="task-link" disabled={editSave?.draft.id===t.id} onClick={()=>setTask(editTask(t))}><strong>{t.title}</strong>{editSave?.draft.id===t.id&&<small className="follow-up-tag">{editSave.status==='sending'?'正在保存修改…':'修改待确认'}</small>}{pending&&<small role="status" className="follow-up-tag">{pending.done?'正在确认完成…':'正在恢复待办…'}</small>}{t.followUpOf&&<small className="follow-up-tag">跟进待办</small>}{t.note&&<span>{t.note}</span>}</button><button className={'icon-button star '+(t.star?'starred':'')} aria-label={(t.star?'取消星标：':'加星标：')+t.title} aria-pressed={!!t.star} onClick={()=>toggle(t,'star')}><Icon name="star" size={20}/></button></div>}
+ function taskRow(t:Task){const pending=pendingToggle?.id===t.id?pendingToggle:null;const visibleDone=pending?.done??Boolean(t.done);return <div className="task new-task" key={t.id}><button disabled={busy||!!pending} className={'task-check '+(visibleDone?'checked':'')+(pending?' pending-check':'')} aria-label={(t.done?'恢复：':'完成：')+t.title} aria-busy={!!pending} onClick={()=>toggle(t,'done')}>{visibleDone&&<Icon name="check" size={14}/>}</button><button className="task-link" disabled={editSave?.draft.id===t.id} onClick={()=>setTask(editTask(t))}><strong>{t.title}</strong>{editSave?.draft.id===t.id&&<small className="follow-up-tag">{editSave.status==='sending'?'正在保存修改…':'修改待确认'}</small>}{pending&&<small role="status" className="follow-up-tag">{pending.done?'正在确认完成…':'正在恢复待办…'}</small>}{t.followUpOf&&<small className="follow-up-tag">跟进待办</small>}{t.note&&<span>{t.note}</span>}</button><button className={'icon-button star '+(t.star?'starred':'')} aria-label={(t.star?'取消星标：':'加星标：')+t.title} aria-pressed={!!t.star} onClick={()=>toggle(t,'star')}><Icon name="star" size={20}/></button></div>}
  return <div className="shell"><aside className="rail">
   <div className="brand"><div className="mark live-mark"><img src={ROOT+'brand-orbit-v4.png'} alt="" width={44} height={44}/></div><div><strong>Personal OS</strong><small>个人规划工作台</small></div></div>
   <div className="nav-label">规划空间</div><nav aria-label="主导航">{nav.map(s=><button key={s.id} className={view===s.id?'selected':''} onClick={()=>switchView(s.id)} aria-current={view===s.id?'page':undefined}><Icon name={s.icon}/><span>{s.label}</span></button>)}</nav>
