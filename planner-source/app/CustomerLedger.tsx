@@ -11,7 +11,7 @@ const emptyFollowup=(id='',name=''):CustomerFollowup=>({id,name,source:'',status
 const bindId=(c:Ledger['channels'][number],e:Ledger['channels'][number]['entries'][number])=>JSON.stringify([c.id,e.row,e.background,e.region,e.type]);
 const norm=(s:string)=>s.normalize('NFKC').trim().toLowerCase();
 function stacked(s:string[]){return s.filter(Boolean).join(' · ')}
-export default function CustomerLedger({account,view,onView,people,onEditPerson,onAddChild,canEdit}:{account:string;view:'customers'|'channels';onView:(v:'customers'|'channels')=>void;people:Person[];onEditPerson:(p:Person)=>void;onAddChild:(p:Person)=>void;canEdit:boolean}){
+export default function CustomerLedger({account,addCustomerRequest,view,onView,people,onEditPerson,onAddChild,canEdit}:{account:string;addCustomerRequest:number;view:'customers'|'channels';onView:(v:'customers'|'channels')=>void;people:Person[];onEditPerson:(p:Person)=>void;onAddChild:(p:Person)=>void;canEdit:boolean}){
  const bindKey='personal-os-channel-associations-v1:'+account;
  const [bindings,setBindings]=useState<Record<string,string>>({}),[bindReady,setBindReady]=useState(false),[pick,setPick]=useState<Record<string,string>>({}),[personShow,setPersonShow]=useState(''),[layer,setLayer]=useState(0);
  useEffect(()=>{
@@ -36,6 +36,15 @@ export default function CustomerLedger({account,view,onView,people,onEditPerson,
  const [followups,setFollowups]=useState<Record<string,CustomerFollowup>>({}),[followReady,setFollowReady]=useState(false);
  const [draft,setDraft]=useState<CustomerFollowup|null>(null),[followError,setFollowError]=useState('');
  const editCard=useRef<HTMLElement>(null);
+ const openedRequest=useRef(0);
+ useEffect(()=>{
+  if(view!=='customers'||addCustomerRequest===openedRequest.current||phase==='loading')return;
+  openedRequest.current=addCustomerRequest;
+  if(!followReady){setFollowError('本机跟进记录无法读取，已暂停编辑以免覆盖。');return}
+  if(draft){editCard.current?.scrollIntoView({block:'nearest'});return}
+  setFollowError('');setDraft(emptyFollowup('',''));
+ },[view,addCustomerRequest,phase,followReady,draft]);
+
  useEffect(()=>{
   try{setFollowups(parseFollowups(localStorage.getItem(followKey)));setFollowReady(true)}
   catch{setFollowReady(false);setFollowError('本机跟进记录无法读取，已暂停编辑以免覆盖。')}
@@ -116,9 +125,9 @@ export default function CustomerLedger({account,view,onView,people,onEditPerson,
    <div className="ledger-top"><div><b>{view==='customers'?'按客户找引荐':'按渠道看客户'}</b><p>{data?data.channels.length+' 个渠道 · '+data.customers.length+' 家客户':'导入你已有的渠道与客户 Excel，保留台账上的来源和项目记录。'}</p></div>
    <input hidden ref={upload} type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={e=>void choose(e.target.files?.[0])}/>
    <button className="subtle" type="button" disabled={phase!=='ready'||busy} onClick={()=>upload.current?.click()}>{busy?'正在本机读取…':data?'更新 Excel':'导入 Excel'}</button></div>
-   {view==='customers'&&<div className="customer-heading"><div><b>客户跟进</b><p>先看优先级，再看下次日期。原 Excel 台账保留。</p></div><button className="primary" type="button" disabled={!followReady||phase!=='ready'} onClick={()=>editCustomer()}>新增客户</button></div>}
+   {view==='customers'&&<div className="customer-heading"><div><b>客户跟进</b><p>先看优先级，再看下次日期。原 Excel 台账保留。</p></div></div>}
    {view==='customers'&&followError&&<p className="ch-warning" role="alert">{followError}</p>}
-   {view==='customers'&&draft&&<section ref={editCard} className="customer-edit" aria-label="客户跟进编辑"><h3>{draft.id?'编辑客户跟进':'新增客户'}</h3><form onSubmit={saveCustomer} className="ch-form"><div className="form-fields">
+   {view==='customers'&&draft&&<section ref={editCard} className="customer-edit" aria-label="客户跟进编辑"><h3>{draft.id?'编辑客户跟进':'记一个客户'}</h3><form onSubmit={saveCustomer} className="ch-form"><div className="form-fields">
     <label>客户名称<input required maxLength={120} readOnly={draft.id&&!draft.id.startsWith('manual:')?true:false} value={draft.name} onChange={e=>setDraft({...draft,name:e.target.value})}/></label>
     <label>来源渠道联系人<select value={draft.source} onChange={e=>setDraft({...draft,source:e.target.value})}><option value="">无或尚未确认</option>{draft.source&&!people.some(p=>p.id===draft.source)&&<option value={draft.source}>原联系人已不可用（保留关联）</option>}{people.map(p=><option key={p.id} value={p.id}>{stacked([p.name,p.company])}</option>)}</select></label>
     <label>客户状态<select value={draft.status} onChange={e=>setDraft({...draft,status:e.target.value})}>{Object.entries(statuses).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
