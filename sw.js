@@ -1,4 +1,4 @@
-const CACHE_NAME = "personal-os-shell-planner-20261214-v12";
+const CACHE_NAME = "personal-os-shell-planner-20261214-v13";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -22,8 +22,8 @@ const APP_SHELL = [
   "./planner/follow-up-core.mjs",
   "./planner/planner-assets/static/chunks/130-14c4406408ca954d.js",
   "./planner/planner-assets/static/chunks/756a9ece-433924cf5e690cc1.js",
-  "./planner/planner-assets/static/chunks/app/layout-ff271d306710892b.js",
-  "./planner/planner-assets/static/chunks/app/page-e9c59c2689a10678.js",
+  "./planner/planner-assets/static/chunks/app/layout-d6883cb6983c738b.js",
+  "./planner/planner-assets/static/chunks/app/page-95366cdab0d1aedb.js",
   "./planner/planner-assets/static/chunks/main-app-64df09b78e723d9f.js",
   "./planner/planner-assets/static/chunks/polyfills-42372ed130431b0a.js",
   "./planner/planner-assets/static/chunks/webpack-2169c0508a710cbc.js",

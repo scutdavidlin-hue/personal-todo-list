@@ -1,6 +1,6 @@
 import { TaskCloudClient } from '../src/cloud-client.js';
 import { eventOnDay, shanghaiTime } from '../src/calendar-view.js';
-import {taskChanges,normalizeTitle} from './task-editor-core.mjs';
+import {taskChanges,normalizeTitle,verifiedTaskEdit,verifiedTaskCreate} from './task-editor-core.mjs';
 
 import {notesWithPrevious,splitFollowUpNote,validFollowUpDate} from './follow-up-core.mjs';
 
@@ -71,12 +71,25 @@ export function createPlannerBridge(){
   if(t.id){
    const changes=taskChanges(t);
    if(Object.hasOwn(changes,'notes')&&t.previous)changes.notes=notesWithPrevious(changes.notes,t.previous);
+   if(Object.keys(changes).length&&t.mutationKey){
+    const result=await client.updateTask(t.id,changes,{idempotencyKey:t.mutationKey,fullResponse:true});
+    const confirmed=verifiedTaskEdit(result,t.id,changes);
+    const fields={};
+    if(Object.hasOwn(changes,'title'))fields.title=confirmed.title;
+    if(Object.hasOwn(changes,'notes'))fields.note=splitFollowUpNote(confirmed.notes).note;
+    if(Object.hasOwn(changes,'due'))Object.assign(fields,{date:date(confirmed.dueDate||confirmed.due||confirmed.date),scheduledDate:date(confirmed.schedule?.scheduled_date||confirmed.requested_date),time:confirmed.schedule?.scheduled_start?.slice(0,5)||confirmed.requested_time||undefined,projection:confirmed.calendar_event_id||''});
+    return {linked:true,confirmedEdit:fields};
+   }
    if(Object.keys(changes).length)await client.updateTask(t.id,changes);
    return {linked:true};
   }
   if(t.previous&&!validFollowUpDate(t.date))throw new Error('请选定跟进日期再保存。');
   const data={title:normalizeTitle(t.title),notes:notesWithPrevious(t.note,t.previous),dueDate:t.date||null,source:'manual',originalIntent:t.title,idempotency_key:t.mutationKey};
   if(t.previous)Object.assign(data,{task_type:'follow_up',follow_up_of:t.previous.id,requested_date:t.date});
+  if(!t.previous&&!t.goal&&t.mutationKey){
+   const receipt=await client.createTask(data,{fullResponse:true});
+   return {linked:true,confirmedCreate:verifiedTaskCreate(receipt,data)};
+  }
   const added=await client.createTask(data);
   if(t.previous&&(!added?.id||added.id===t.previous.id||date(added.dueDate||added.date)!==t.date||splitFollowUpNote(added.notes).previous?.id!==t.previous.id)){
    throw new Error('跟进待办尚未核实，请刷新查看；不要重复创建。');
