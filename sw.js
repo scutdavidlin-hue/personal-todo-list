@@ -1,4 +1,4 @@
-const CACHE_NAME = "personal-os-shell-planner-20261214-v11";
+const CACHE_NAME = "personal-os-shell-planner-20261214-v12";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -22,13 +22,13 @@ const APP_SHELL = [
   "./planner/follow-up-core.mjs",
   "./planner/planner-assets/static/chunks/130-14c4406408ca954d.js",
   "./planner/planner-assets/static/chunks/756a9ece-433924cf5e690cc1.js",
-  "./planner/planner-assets/static/chunks/app/layout-af95d9873576298f.js",
-  "./planner/planner-assets/static/chunks/app/page-5e6d441a3a46c109.js",
+  "./planner/planner-assets/static/chunks/app/layout-ff271d306710892b.js",
+  "./planner/planner-assets/static/chunks/app/page-e9c59c2689a10678.js",
   "./planner/planner-assets/static/chunks/main-app-64df09b78e723d9f.js",
   "./planner/planner-assets/static/chunks/polyfills-42372ed130431b0a.js",
   "./planner/planner-assets/static/chunks/webpack-2169c0508a710cbc.js",
   "./planner/planner-assets/static/css/22492d6feaa0e625.css",
-  "./planner/planner-assets/static/css/b351251ff8209722.css"
+  "./planner/planner-assets/static/css/59d3afbdce7e29cb.css"
 ];
 
 self.addEventListener("install", (event) => {

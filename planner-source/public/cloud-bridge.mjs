@@ -25,9 +25,15 @@ export function createPlannerBridge(){
  const login=()=>{sessionStorage.setItem(KEY,'1');client.requestGoogleLogin(location.origin+ROOT+'index.html');};
  async function session(){
   if(!client.session()?.access_token)return false;
-  const u=await client.getUser();
-  owner=u?.id||'';
-  return !!owner;
+  try {
+   const u=await client.getUser();
+   owner=u?.id||'';
+   return !!owner;
+  } catch(error) {
+   // A rejected refresh may clear the saved session; a transient outage does not.
+   if((error?.status===400||error?.status===401)&&!client.session()?.access_token)return false;
+   throw error;
+  }
  }
  async function tasks(onCore){
   const links=client.listTaskContextLinks().catch(()=>[]);
