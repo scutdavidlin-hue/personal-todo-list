@@ -5,6 +5,9 @@ import {runInNewContext} from 'node:vm';
 
 test('shell precaches its exported assets and serves cached fingerprinted JS without a network round trip',async()=>{
  const sw=readFileSync(new URL('../sw.js',import.meta.url),'utf8');
+ const shell=sw.match(/const APP_SHELL = \[([\s\S]+?)\];/)[1];
+ const entries=[...shell.matchAll(/"([^"]+)"/g)].map(m=>m[1]);
+ assert.equal(new Set(entries).size,entries.length,'Cache.addAll rejects duplicate shell entries');
  const html=readFileSync(new URL('../planner/index.html',import.meta.url),'utf8');
  for(const [,name] of html.matchAll(/\/personal-todo-list\/(planner\/planner-assets\/static\/[^"\s]+\.(?:js|css))/g)){
   assert.ok(sw.includes('"./'+name+'"'));

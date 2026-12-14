@@ -53,3 +53,36 @@ button.net-node{cursor:pointer;text-decoration:underline;text-underline-offset:.
 .customer-heading,.customer-edit{margin:12px 0;padding:14px;border:1px solid #d9e0ed;border-radius:12px;background:#f8faff}.customer-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.customer-heading p{margin:4px 0;font-size:.86em}.customer-edit{max-width:680px}.customer-edit .net-actions{margin-top:12px}.customer-next{white-space:pre-wrap;overflow-wrap:anywhere}.customer-edit input,.customer-edit select,.customer-edit textarea{min-width:0;max-width:100%}
 
 .ch-head-actions{display:flex;flex:0 0 auto;gap:8px;flex-wrap:wrap}.ch-head-actions button{white-space:nowrap;justify-content:center}.ch-head>div:first-child{min-width:0}@media(max-width:680px){.ch-head{flex-direction:column}.ch-head-actions{width:100%}.ch-head-actions .primary{flex:1;min-height:44px}}
+
+.focus-board{padding:clamp(12px,3vw,19px);border:1px solid #dce4f4;border-radius:15px;background:#f6f8ff;min-width:0}
+.focus-head,.focus-summary{display:flex;gap:8px;align-items:center;justify-content:space-between;min-width:0}
+.focus-head h3{font-size:1.15rem;margin:0 0 4px;letter-spacing:-.025em}
+.focus-head p,.focus-empty,.focus-progress{font-size:.84rem;line-height:1.55;color:#52617b;margin:.2rem 0}
+.focus-board .ch-companies{margin-top:10px;gap:5px}
+.focus-board .ch-companies button,.focus-board .subtle{min-height:44px}
+.focus-board .subtle{flex:none}
+.focus-list,.focus-history{padding:0;margin:10px 0 0;list-style:none;display:grid;gap:8px}
+.focus-row{padding:10px 11px;border:1px solid #dfe6f4;border-radius:12px;background:white;overflow-wrap:anywhere}
+.focus-summary strong,.focus-summary span{display:block}
+.focus-summary span,.focus-history small{font-size:.76rem;color:#536484;margin-top:3px}
+.focus-note,.focus-history p{font-size:.9rem;line-height:1.5;margin:6px 0;white-space:pre-wrap}
+.focus-links{display:flex;flex-wrap:wrap;gap:4px 10px}
+.focus-links .textbtn{min-height:36px;padding-left:0}
+.focus-history li{border-left:2px solid #c9d3f5;padding-left:10px}
+.focus-editor{min-width:0;display:grid;gap:8px;padding:10px;background:#f2f5ff;border-radius:9px;margin-top:9px}
+.focus-editor label{display:grid;gap:4px;font-size:.85rem;font-weight:650;min-width:0}
+.focus-editor input,.focus-editor textarea,.focus-editor select{width:100%;box-sizing:border-box;min-width:0;max-width:100%;border:1px solid #cdd8ef;border-radius:8px;padding:8px;background:white;color:inherit;font:inherit;font-size:16px}
+.focus-editor p{margin:0;color:#52617b;font-size:.8rem}
+.focus-empty{padding:9px 0 0}
+.ledger-list>li[id^='ledger-']{scroll-margin-top:70px}
+@media(max-width:400px){.focus-board .ch-companies button{padding:5px 7px;font-size:12px}.focus-head .subtle{padding:0 8px;font-size:.8rem}}
+.focus-board{scroll-margin-top:70px}
+.customer-projects{min-width:0;border:1px solid #dbe6e5;border-radius:11px;background:#f7faf9}
+.customer-projects summary{cursor:pointer;padding:11px;font-weight:650;min-height:44px}
+.customer-projects summary span{font-size:.78rem;color:#4b665d;font-weight:500;margin-left:7px}
+.customer-project-body{padding:0 10px 9px}.customer-project-body p{font-size:.83rem;line-height:1.55;color:#485e57;margin:5px 0 10px}
+.customer-project-body fieldset{border:1px solid #dde8e5;border-radius:8px;margin:0 0 8px;padding:3px 8px;min-width:0}
+.customer-project-body legend{font-size:.78rem;font-weight:680;color:#385e51;padding:0 3px}
+.project-mark{display:flex;align-items:center;justify-content:space-between;gap:4px;min-width:0}
+.project-mark label{display:flex;align-items:center;gap:8px;min-height:44px;min-width:0;font-size:.88rem;overflow-wrap:anywhere;cursor:pointer}
+.project-mark input{width:19px;height:19px;accent-color:#3659bb;flex:none}.project-mark button{flex:none;font-size:.74rem}
