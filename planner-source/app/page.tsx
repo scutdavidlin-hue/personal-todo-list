@@ -32,7 +32,7 @@ type Entry={id:string,title:string,days:string[],time:string,length:string,proje
 type Bridge={session():Promise<boolean>;account():string;login():void;tasks():Promise<Task[]>;calendar(from:string,to:string):Promise<{items:Entry[],partial:boolean}>;saveTask(t:Task):Promise<{linked:boolean}>;goals():Promise<Goal[]>;saveGoal(g:Goal):Promise<void>;complete(id:string,on:boolean):Promise<unknown>;star(id:string,on:boolean):void};
 const ROOT='/personal-todo-list/planner/';
 const todayISO=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-const nav:{id:View,label:string,icon:IconName}[]=[{id:'calendar',label:'日历',icon:'calendar'},{id:'tasks',label:'任务',icon:'today'},{id:'goals',label:'长期目标',icon:'plans'},{id:'channels',label:'渠道',icon:'channel'}];
+const nav:{id:View,label:string,icon:IconName}[]=[{id:'calendar',label:'日历',icon:'calendar'},{id:'tasks',label:'任务',icon:'today'},{id:'channels',label:'渠道与客户',icon:'channel'},{id:'goals',label:'长期目标',icon:'plans'}];
 const pad=(i:number)=>String(i).padStart(2,'0');
 const ymd=(d:Date)=>[d.getUTCFullYear(),pad(d.getUTCMonth()+1),pad(d.getUTCDate())].join('-');
 const fmt=(d:string)=>new Date(d+'T12:00:00Z').toLocaleDateString('zh-CN',{month:'long',day:'numeric',weekday:'short',timeZone:'UTC'});
@@ -49,10 +49,11 @@ export default function Page(){
  useEffect(()=>{
   if('serviceWorker' in navigator)void navigator.serviceWorker.register('/personal-todo-list/sw.js',{updateViaCache:'none'}).catch(()=>{});
   const url=new URL(window.location.href);
+  if(url.hash==='#channels')setView('channels');
   if(url.searchParams.get('login')==='retry'){
    setFault('Google 授权没有完成，请重新登录。');
    url.searchParams.delete('login');
-   window.history.replaceState(window.history.state,'',url.pathname+url.search);
+   window.history.replaceState(window.history.state,'',url.pathname+url.search+url.hash);
   }
  },[]);
  const titleRef=useRef<HTMLTextAreaElement>(null),dlg=useRef<HTMLDialogElement>(null),bridge=useRef<Bridge|null>(null),operation=useRef(false),reading=useRef(false),hasTasks=useRef(false),ticket=useRef(0);

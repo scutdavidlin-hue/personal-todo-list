@@ -2,6 +2,7 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {ME,MAX_PEOPLE,canonical,levels,pathsTo,searchCompany,stages,validate} from './channel-core.mjs';
 import type {Person,Stage} from './channel-core.mjs';
+import CustomerLedger from './CustomerLedger';
 import './channels.css';
 const chips=['','一层','二层','三层'];
 const fresh=(via=ME):Person=>({id:'',name:'',company:'',role:'',note:'',status:via===ME?'known':'clue',via:[via]});
@@ -12,7 +13,7 @@ function Mark({k}:{k:'people'|'search'|'link'|'plus'|'close'}){
 export default function Channels({account}:{account:string}){
  const key='personal-os-channels-v1:'+account;
  const [nodes,setNodes]=useState<Person[]>([]),[ready,setReady]=useState(false),[block,setBlock]=useState(''),[error,setError]=useState(''),[notice,setNotice]=useState('');
- const [mode,setMode]=useState<'contacts'|'search'>('contacts'),[query,setQuery]=useState(''),[selected,setSelected]=useState(''),[layer,setLayer]=useState(0),[find,setFind]=useState('');
+ const [mode,setMode]=useState<'contacts'|'search'|'customers'|'channels'>('customers'),[query,setQuery]=useState(''),[selected,setSelected]=useState(''),[layer,setLayer]=useState(0),[find,setFind]=useState('');
  const [edit,setEdit]=useState<Person|null>(null),[remove,setRemove]=useState(false);
  const dlg=useRef<HTMLDialogElement>(null),dialogTitle=useRef<HTMLInputElement>(null);
  useEffect(()=>{
@@ -52,11 +53,11 @@ export default function Channels({account}:{account:string}){
  function setMore(i:number,v:string){if(!edit)return;setEdit({...edit,via:edit.via.map((x,j)=>j===i?v:x)})}
  function viaChoices(exclude:string[]){return <><option value={ME} disabled={exclude.includes(ME)}>我直接认识</option>{allowedParents.map(p=><option key={p.id} value={p.id} disabled={exclude.includes(p.id)}>{p.name} · {chips[depth.get(p.id)||0]}{p.company?' · '+p.company:''}</option>)}</>}
  const firstCurrentRoute=current?pathsTo(nodes,current.id,1)[0]:undefined;
- return <section className="channel-card" aria-label="渠道关系">
-  <div className="ch-head"><div><span className="cal-kicker">MY NETWORK</span><h2>核心关系链</h2><p>从我认识的人出发，找到接下来可以请谁引荐。</p></div><button className="primary" disabled={!ready||nodes.length>=MAX_PEOPLE} onClick={()=>open(fresh())}><Mark k="plus"/>记一条关系</button></div>
+ return <section className="channel-card" aria-label="渠道与客户">
+  <div className="ch-head"><div><span className="cal-kicker">MY NETWORK</span><h2>渠道与客户</h2><p>从客户倒查渠道，从渠道回看客户。确认过的人脉可单独记录。</p></div><button className="primary" disabled={!ready||nodes.length>=MAX_PEOPLE} onClick={()=>open(fresh())}><Mark k="plus"/>记一条关系</button></div>
   {block&&<p className="ch-warning" role="alert">{block}</p>}
-  <div className="ch-tabs" aria-label="渠道视图"><button aria-pressed={mode==='contacts'} onClick={()=>setMode('contacts')}><Mark k="people"/>我的关系</button><button aria-pressed={mode==='search'} onClick={()=>setMode('search')}><Mark k="search"/>按企业找路径</button></div>
-  {mode==='contacts'?<>
+  <div className="ch-tabs" aria-label="渠道视图"><button aria-pressed={mode==='customers'} onClick={()=>setMode('customers')}>客户</button><button aria-pressed={mode==='channels'} onClick={()=>setMode('channels')}>渠道</button><button aria-pressed={mode==='contacts'} onClick={()=>setMode('contacts')}><Mark k="people"/>我的关系</button><button aria-pressed={mode==='search'} onClick={()=>setMode('search')}><Mark k="search"/>查手工路径</button></div>
+  {(mode==='customers'||mode==='channels')?<CustomerLedger account={account} view={mode} onView={setMode}/>:mode==='contacts'?<>
    <div className="ch-levels" aria-label="按关系层级查看">{counts.map((n,i)=><button key={i} aria-pressed={layer===i} onClick={()=>setLayer(i)}><span>{i===0?'全部联系人':chips[i]+'关系'}</span><strong>{n}</strong><small>{['从我出发','我直接认识','朋友的朋友','再经一位介绍人'][i]}</small></button>)}</div>
    {nodes.length>0&&<label className="ch-search"><Mark k="search"/><input type="search" placeholder="搜索人名、企业或岗位" value={find} onChange={e=>setFind(e.target.value)} aria-label="搜索已记录关系"/></label>}
    {!known.length?<div className="ch-empty"><span className="mini lavender"><Mark k="link"/></span><strong>{nodes.length?'没找到符合条件的关系':'先记下一位你直接认识的人'}</strong><span>{nodes.length?'试试切回全部，或换个关键词。':'之后从他的记录点「补下一层」，关系自然串起来。'}</span></div>:
@@ -71,7 +72,7 @@ export default function Channels({account}:{account:string}){
     <div className="ch-next">第一步：{path.length===1?'直接联系':'先找'}<strong>{path[0].name}</strong>{path.length>1?'，确认能否帮忙引荐。':'。'}</div>
    </article>})}</div>}
   </>}
-  <div className="ch-privacy">渠道记录仅保存在这台设备的当前浏览器，不上传或跨设备同步。建议只记姓名、企业和引荐线索。</div>
+  <div className="ch-privacy">导入台账与手工关系仅保存在当前设备的 Web App，不上传或跨设备同步。</div>
   {notice&&<p className="ch-toast" role="status">{notice}</p>}
   <dialog className="ch-dialog" ref={dlg} onCancel={close} onClick={e=>{if(e.target===dlg.current)close()}} aria-labelledby="ch-dialog-title">
    {edit&&<div className="dialog-inner"><button className="icon-button dismiss" aria-label="关闭渠道记录" onClick={close}><Mark k="close"/></button>
