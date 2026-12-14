@@ -38,7 +38,7 @@ function byDay<T>(items:T[],days:(item:T)=>string[]){
  for(const item of items)for(const d of days(item)){if(!m.has(d))m.set(d,[]);m.get(d)!.push(item)}
  return m;
 }
-type Bridge={session():Promise<boolean>;account():string;login():void;tasks():Promise<Task[]>;calendar(from:string,to:string):Promise<{items:Entry[],partial:boolean}>;saveTask(t:Task):Promise<{linked:boolean}>;goals():Promise<Goal[]>;saveGoal(g:Goal):Promise<void>;complete(id:string,on:boolean):Promise<unknown>;star(id:string,on:boolean):void};
+type Bridge={session():Promise<boolean>;account():string;login():void;tasks(onCore?:(rows:Task[])=>void):Promise<Task[]>;calendar(from:string,to:string):Promise<{items:Entry[],partial:boolean}>;saveTask(t:Task):Promise<{linked:boolean}>;goals():Promise<Goal[]>;saveGoal(g:Goal):Promise<void>;complete(id:string,on:boolean):Promise<unknown>;star(id:string,on:boolean):void};
 const ROOT='/personal-todo-list/planner/';
 const todayISO=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 const nav:{id:View,label:string,icon:IconName}[]=[{id:'calendar',label:'日历',icon:'calendar'},{id:'tasks',label:'任务',icon:'today'},{id:'channels',label:'渠道与客户',icon:'channel'},{id:'goals',label:'长期目标',icon:'plans'}];
@@ -101,7 +101,9 @@ export default function Page(){
   if(status!=='ready'||!bridge.current)return;
   const c=bridge.current;
   let valid=true;const epoch=++ticket.current;reading.current=true;setTaskState('正在读取任务…');
-  void c.tasks().then(rows=>{if(valid&&ticket.current===epoch){setTasks(rows);hasTasks.current=true;setTaskState('任务已同步')}}).catch(e=>{
+  void c.tasks(hasTasks.current?undefined:rows=>{
+   if(valid&&ticket.current===epoch){setTasks(rows);hasTasks.current=true;setTaskState('任务已载入，正在同步排程…')}
+  }).then(rows=>{if(valid&&ticket.current===epoch){setTasks(rows);hasTasks.current=true;setTaskState('任务已同步')}}).catch(e=>{
    if(!valid||ticket.current!==epoch)return;
    setTaskState((hasTasks.current?'显示上次同步结果，':'')+'任务未能读取：'+errText(e));
    if(authError(e)&&!hasTasks.current){setFault(errText(e));setStatus('login')}

@@ -29,10 +29,17 @@ export function createPlannerBridge(){
   owner=u?.id||'';
   return !!owner;
  }
- async function tasks(){
-  const [rows, links, schedules] = await Promise.all([client.getTasks(),client.listTaskContextLinks().catch(()=>[]),client.listSchedules().catch(()=>({}))]);
+ async function tasks(onCore){
+  const links=client.listTaskContextLinks().catch(()=>[]);
+  const schedules=client.listSchedules().catch(()=>({}));
+  const rows=await client.getTasks();
+  if(typeof onCore==='function')onCore(taskRows(rows,[],{}));
+  return taskRows(rows,...await Promise.all([links,schedules]));
+ }
+ function taskRows(rows,links,schedules){
   const star=readStars(owner);
   const schedule=new Map((schedules.schedules||[]).map(s=>[s.google_task_id,s]));
+  const goalsByTask=new Map(links.slice().reverse().map(l=>[l.google_task_id,l.goal_plan_id]));
   return rows.filter(t=>t.status!=='cancelled').map(t=>{
    const parsed=splitFollowUpNote(t.notes), meta=schedule.get(t.id);
    return {
@@ -40,7 +47,7 @@ export function createPlannerBridge(){
    followUpOf:meta?.follow_up_of||parsed.previous?.id,completedDate:t.completedAt?shanghaiTime(t.completedAt).slice(0,10):'',
    date:date(t.dueDate||t.date),scheduledDate:date(schedule.get(t.id)?.scheduled_date),
    time:schedule.get(t.id)?.scheduled_start?.slice(0,5)||t.time,projection:schedule.get(t.id)?.calendar_event_id||'',
-   done:t.done,star:Object.hasOwn(star,t.id)?star[t.id]:t.priority==='high',goal:links.find(l=>l.google_task_id===t.id)?.goal_plan_id||undefined
+   done:t.done,star:Object.hasOwn(star,t.id)?star[t.id]:t.priority==='high',goal:goalsByTask.get(t.id)||undefined
   }});
  }
  async function calendar(from,to){
