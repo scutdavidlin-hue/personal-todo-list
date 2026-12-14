@@ -1,6 +1,6 @@
 import { TaskCloudClient } from '../src/cloud-client.js';
 import { eventOnDay, shanghaiTime } from '../src/calendar-view.js';
-import {taskChanges,normalizeTitle} from './task-editor-core.mjs';
+import {taskChanges,normalizeTitle,verifiedRename} from './task-editor-core.mjs';
 
 import {notesWithPrevious,splitFollowUpNote,validFollowUpDate} from './follow-up-core.mjs';
 
@@ -71,6 +71,11 @@ export function createPlannerBridge(){
   if(t.id){
    const changes=taskChanges(t);
    if(Object.hasOwn(changes,'notes')&&t.previous)changes.notes=notesWithPrevious(changes.notes,t.previous);
+   if(Object.keys(changes).length===1&&Object.hasOwn(changes,'title')&&t.mutationKey){
+    const r=await client.updateTask(t.id,changes,{idempotencyKey:t.mutationKey,fullResponse:true});
+    const title=verifiedRename(r,t.id,changes.title);
+    return {linked:true,confirmedTitle:title};
+   }
    if(Object.keys(changes).length)await client.updateTask(t.id,changes);
    return {linked:true};
   }

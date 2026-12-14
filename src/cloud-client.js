@@ -290,12 +290,12 @@ export class TaskCloudClient {
     return result.task;
   }
 
-  async updateTask(id, changes) {
+  async updateTask(id, changes, { idempotencyKey = "", fullResponse = false } = {}) {
     if (Object.hasOwn(changes, "status") && Object.keys(changes).every((key) => ["status", "completed_at"].includes(key))) {
       return changes.status === "open" ? this.reopenTask(id) : this.completeTask(id, true);
     }
-    const result = await this.tasksRequest("PATCH", { action: "update", id, changes }, "", { idempotencyKey: taskMutationKey("update") });
-    return result.task;
+    const result = await this.tasksRequest("PATCH", { action: "update", id, changes }, "", { idempotencyKey: idempotencyKey || taskMutationKey("update") });
+    return fullResponse ? result : result.task;
   }
 
   async deleteTask(id) {

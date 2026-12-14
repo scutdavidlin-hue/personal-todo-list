@@ -17,3 +17,11 @@ const {head,tail}=splitTitleOverflow(boundary);assert.equal(head.length,199);ass
 const updated={...draft,title:x};assert.deepEqual(taskChanges(updated),{title:x,notes:'补充'});
 assert.deepEqual(taskChanges({...updated,date:''}),{title:x,notes:'补充',due:null});
 console.log('PASS: multiline title below/at/above backend limit, code-point-safe overflow, original long title/due preservation, and provider validation');
+
+const {verifiedRename}=await import('../planner/task-editor-core.mjs');
+const receipt={success:true,partial:false,receipt:{task_save_status:'verified'},task:{id:'existing',title:'新标题'},projection:{success:true}};
+assert.equal(verifiedRename(receipt,'existing','新标题'),'新标题');
+assert.throws(()=>verifiedRename({...receipt,partial:true,success:false},'existing','新标题'),/日历尚未同步/);
+assert.throws(()=>verifiedRename({...receipt,projection:{success:true,sync_required:true}},'existing','新标题'),/尚未确认/);
+assert.throws(()=>verifiedRename(receipt,'different','新标题'),/尚未确认/);
+assert.throws(()=>verifiedRename(receipt,'existing','其他标题'),/尚未确认/);
