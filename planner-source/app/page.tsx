@@ -1,11 +1,10 @@
 'use client';
 import {useEffect,useMemo,useRef,useState} from 'react';
-import Channels from './Channels';
 import {TASK_TITLE_LIMIT,normalizeTitle,titleLength,splitTitleOverflow,taskChanges,canSaveTitle} from '../public/task-editor-core.mjs';
 
 import {snapshotPrevious,validFollowUpDate,type Previous} from '../public/follow-up-core.mjs';
 
-type View='calendar'|'tasks'|'goals'|'channels';
+type View='calendar'|'tasks'|'goals';
 type IconName='today'|'inbox'|'plans'|'runs'|'logo'|'star'|'plus'|'check'|'calendar'|'more'|'play'|'close'|'clock'|'reset'|'chevron'|'voice'|'edit'|'channel';
 const drawings:Record<IconName,React.ReactNode> = {
  channel:<><circle cx="5" cy="12" r="2.5"/><circle cx="18.5" cy="5.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/><path d="m7.3 11 8.9-4.5m-8.9 6.5 8.9 4.5"/></>,
@@ -41,7 +40,7 @@ function byDay<T>(items:T[],days:(item:T)=>string[]){
 type Bridge={session():Promise<boolean>;account():string;login():void;tasks(onCore?:(rows:Task[])=>void):Promise<Task[]>;calendar(from:string,to:string):Promise<{items:Entry[],partial:boolean}>;saveTask(t:Task):Promise<{linked:boolean,confirmedEdit?:Partial<Task>,confirmedCreate?:string}>;goals():Promise<Goal[]>;saveGoal(g:Goal):Promise<void>;complete(id:string,on:boolean):Promise<unknown>;star(id:string,on:boolean):void};
 const ROOT='/personal-todo-list/planner/';
 const todayISO=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-const nav:{id:View,label:string,icon:IconName}[]=[{id:'calendar',label:'日历',icon:'calendar'},{id:'tasks',label:'任务',icon:'today'},{id:'channels',label:'渠道与客户',icon:'channel'},{id:'goals',label:'长期目标',icon:'plans'}];
+const nav:{id:View,label:string,icon:IconName}[]=[{id:'calendar',label:'日历',icon:'calendar'},{id:'tasks',label:'任务',icon:'today'},{id:'goals',label:'长期目标',icon:'plans'}];
 const pad=(i:number)=>String(i).padStart(2,'0');
 const ymd=(d:Date)=>[d.getUTCFullYear(),pad(d.getUTCMonth()+1),pad(d.getUTCDate())].join('-');
 const dayFormatter=new Intl.DateTimeFormat('zh-CN',{month:'long',day:'numeric',weekday:'short',timeZone:'UTC'});
@@ -64,11 +63,14 @@ export default function Page(){
  useEffect(()=>{
   if('serviceWorker' in navigator)void navigator.serviceWorker.register('/personal-todo-list/sw.js',{updateViaCache:'none'}).catch(()=>{});
   const url=new URL(window.location.href);
-  if(url.hash==='#channels')setView('channels');
+  const legacyChannelAnchor=url.hash==='#channels';
+  if(legacyChannelAnchor)url.hash='';
   if(url.searchParams.get('login')==='retry'){
    setFault('Google 授权没有完成，请重新登录。');
    url.searchParams.delete('login');
    window.history.replaceState(window.history.state,'',url.pathname+url.search+url.hash);
+  }else if(legacyChannelAnchor){
+   window.history.replaceState(window.history.state,'',url.pathname+url.search);
   }
  },[]);
  const titleRef=useRef<HTMLTextAreaElement>(null),dlg=useRef<HTMLDialogElement>(null),bridge=useRef<Bridge|null>(null),operation=useRef(false),reading=useRef(false),hasTasks=useRef(false),ticket=useRef(0),calendarCache=useRef(new Map<string,CalendarCache>()),lastAutoRefresh=useRef(0);
@@ -129,7 +131,7 @@ export default function Page(){
  },[!!task]);
  useEffect(()=>{const e=titleRef.current;if(!e)return;e.style.height='auto';e.style.height=e.scrollHeight+2+'px'},[task?.title]);
 
- useEffect(()=>{const key=(e:KeyboardEvent)=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();if(status==='ready'&&view!=='channels'&&!task&&!goal&&!event)setTask(blankTask(view==='calendar'?day:''))}};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key)},[view,day,task,goal,event,status]);
+ useEffect(()=>{const key=(e:KeyboardEvent)=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();if(status==='ready'&&!task&&!goal&&!event)setTask(blankTask(view==='calendar'?day:''))}};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key)},[view,day,task,goal,event,status]);
  const tasksByCalendarDay=useMemo(()=>byDay(tasks.filter(t=>!t.done),t=>[t.scheduledDate||t.date]),[tasks]);
  const eventsByCalendarDay=useMemo(()=>byDay(calendarView.items.filter(e=>!e.projected),e=>e.days),[calendarView.items]);
  const predecessor=task&&tasks.find(t=>t.id===(task.followUpOf||task.previous?.id));
@@ -171,8 +173,8 @@ export default function Page(){
   return byDay(tasks.filter(t=>filter==='done'?t.done:!t.done&&(filter==='star'?t.star:filter==='unscheduled'?!t.date:!!t.date&&t.date<=limit)),t=>[t.date]);
  },[tasks,filter,today,view]);
  const groups=Array.from(taskGroups.keys()).sort((a,b)=>!a?1:!b?-1:a.localeCompare(b));
- const titles={calendar:'把接下来排清楚。',tasks:'任务清单',goals:'想长期做的事。',channels:'人到企业，路径看得见。'};
- const desc={calendar:'同一张日历，看清日程和到期任务。',tasks:'照着日期往下看，知道这周和接下来一个月要做什么。',goals:'像备忘录一样记下方向；想清楚了，再把下一步变成待办。',channels:'点客户看来源链，点渠道联系人看上下游。'};
+ const titles={calendar:'把接下来排清楚。',tasks:'任务清单',goals:'想长期做的事。'};
+ const desc={calendar:'同一张日历，看清日程和到期任务。',tasks:'照着日期往下看，知道这周和接下来一个月要做什么。',goals:'像备忘录一样记下方向；想清楚了，再把下一步变成待办。'};
  function close(){setTask(null);setGoal(null);setEvent(null);setFault('');setDiscard(false);setComposing(false)}
  function requestClose(){if(operation.current)return;if(task&&(task.id?Object.keys(taskChanges(task)).length>0:!!(task.title.trim()||task.note.trim()||(task.previous&&task.date)))){setDiscard(true);return}close()}
  function moveOverflow(){if(!task)return;const {head,tail}=splitTitleOverflow(task.title);if(!tail)return;setTask({...task,title:head,note:task.note?task.note+'\n\n'+tail:tail});setFault('');setToast('多出的文字已移到备注，保存前可以再检查。')}
@@ -270,7 +272,7 @@ export default function Page(){
   <button className="rail-add" disabled={status!=='ready'} onClick={()=>setTask(blankTask(view==='calendar'?day:''))}><Icon name="plus" size={19}/> 记一件事 <kbd>⌘ K</kbd></button>
   <div className="rail-bottom"><div className="sandbox"><i/>个人规划空间</div><p>Google Calendar · Google Tasks</p></div>
  </aside><div className="workspace">
-  <header className="top"><div className="crumb"><span>Personal OS</span><Icon name="chevron" size={14}/><strong>{nav.find(s=>s.id===view)?.label}</strong></div><div className="top-actions"><span className="preview-tag live-badge"><i/>{status==='ready'?'已登录':'私人工作台'}</span>{view!=='channels'&&<button className="primary" disabled={status!=='ready'} onClick={()=>view==='goals'?setGoal(blankGoal()):setTask(blankTask(view==='calendar'?day:''))}><Icon name="plus" size={18}/> {view==='goals'?'写个目标':'记一件事'}</button>}</div></header>
+  <header className="top"><div className="crumb"><span>Personal OS</span><Icon name="chevron" size={14}/><strong>{nav.find(s=>s.id===view)?.label}</strong></div><div className="top-actions"><span className="preview-tag live-badge"><i/>{status==='ready'?'已登录':'私人工作台'}</span><button className="primary" disabled={status!=='ready'} onClick={()=>view==='goals'?setGoal(blankGoal()):setTask(blankTask(view==='calendar'?day:''))}><Icon name="plus" size={18}/> {view==='goals'?'写个目标':'记一件事'}</button></div></header>
   <main className="planner-main">
    <div className="heading planner-heading live-heading"><div><div className="eyebrow">PERSONAL OS <span>/</span> 规划工作台</div><h1>{titles[view]}</h1><p>{desc[view]}</p></div><div className="hero-art"><img className="header-logo" src={ROOT+'brand-orbit-v4.png'} alt="" width={120} height={120}/></div></div>
   {status==='checking'&&<div className="calendar-layout entry-preview" aria-busy="true">
@@ -282,7 +284,7 @@ export default function Page(){
    <section className="day-panel" aria-label="当天安排准备中"><div className="day-panel-head"><span className="cal-kicker">当天安排</span><h2>任务与日程</h2></div><div className="day-body"><p role="status">正在加载工作台…</p><div className="entry-lines" aria-hidden="true"><span/><span/><span/></div></div></section>
   </div>}
   {(status==='login'||status==='error')&&<section className="auth-card"><h2>{status==='error'?'暂未连接到工作台':'登录后查看你的日历和任务'}</h2><p>{fault||(status==='login'?'请使用原有的 Google 账号。':'先检查网络，再试一次。')}</p>{status==='login'?<button className="primary" onClick={reconnect}>使用原有 Google 登录</button>:<button className="primary" onClick={()=>window.location.reload()}>重试连接</button>}</section>}
-  {status==='ready'&&view!=='channels'&&<div className="sync-strip" role="status"><span>{taskState}</span>{view==='calendar'&&<span>{calState}</span>}<button className="textbtn" disabled={busy} onClick={requestRefresh}>刷新</button></div>}
+  {status==='ready'&&<div className="sync-strip" role="status"><span>{taskState}</span>{view==='calendar'&&<span>{calState}</span>}<button className="textbtn" disabled={busy} onClick={requestRefresh}>刷新</button></div>}
   {newSave&&<div className="follow-up-nudge write-feedback" role={newSave.status==='sending'?'status':'alert'}><div><strong>{newSave.status==='sending'?'正在保存新任务…':newSave.error}</strong><span>{newSave.draft.title}{newSave.draft.date?' · '+newSave.draft.date:''}</span></div>{newSave.status==='retry'&&<button className="subtle" disabled={busy||status!=='ready'} onClick={()=>saveNewTask(newSave.draft)}>重试原新建</button>}</div>}
   {editSave&&<div className="follow-up-nudge write-feedback" role={editSave.status==='sending'?'status':'alert'}><div><strong>{editSave.status==='sending'?'正在保存任务修改…':editSave.error}</strong><span>{editSave.draft.title}</span></div>{editSave.status==='retry'&&<button className="subtle" disabled={busy||status!=='ready'} onClick={()=>saveExistingEdit(editSave.draft)}>重试原修改</button>}</div>}
   {followUpSave&&<div className="follow-up-nudge write-feedback" role={followUpSave.status==='sending'?'status':'alert'}><div><strong>{followUpSave.status==='sending'?'正在保存跟进待办…':'保存结果尚未确认'}</strong><span>{followUpSave.status==='sending'?'可以继续查看页面，确认后会提示。':followUpSave.error+'。本页保留了原内容，请勿重新新建。'}</span></div>{followUpSave.status==='retry'&&<button className="subtle" disabled={busy||status!=='ready'} onClick={()=>saveFollowUp(followUpSave.draft)}>重试这条跟进</button>}</div>}
@@ -306,7 +308,6 @@ export default function Page(){
     {groups.length?groups.map(d=><div key={d} className="date-group"><h2>{d===today?'今天':d?fmt(d):'未定日期'}{d===today&&<small>北京时间</small>}</h2>{taskGroups.get(d)?.map(taskRow)}</div>):<div className="empty"><Icon name="today" size={25}/><strong>这里还没有任务</strong><span>新记录随时能放进来。</span></div>}
    </section></div>}
   {status==='ready'&&view==='goals'&&<div className="plan-grid goal-grid">{goalState&&<p className="goal-status">{goalState}</p>}{!goalState&&!goals.length&&<div className="plan-card empty-goals"><span className="mini mint"><Icon name="plans"/></span><h2>目标备忘留给你填写</h2><p>可以先写个方向，等下一步清楚了，再变成任务。</p><button className="primary" onClick={()=>setGoal(blankGoal())}>写下第一个目标</button></div>}{goals.map(g=><article className="plan-card goal-card" key={g.id}><div className="goal-meta"><span className="mini mint"><Icon name="plans"/></span><span>{{short:'短期',medium:'中期',long:'长期'}[g.scope]}</span><button className="icon-button" onClick={()=>setGoal(g)} aria-label={'编辑目标：'+g.title}><Icon name="edit" size={18}/></button></div><h2>{g.title}</h2>{g.next&&<div className="next-step"><span>想做的下一步</span><p>{g.next}</p><button onClick={()=>step(g)}>{tasks.some(t=>t.goal===g.id&&!t.done)?'打开关联任务':'把这一步加入任务'}<Icon name="chevron" size={16}/></button></div>}</article>)}</div>}
-  {status==='ready'&&view==='channels'&&bridge.current?.account()&&<Channels key={bridge.current.account()} account={bridge.current.account()}/>}
   <footer><span>Personal OS</span><span>·</span><span>北京时间 · 星标保存在当前设备</span></footer>
   </main></div>
  <dialog ref={dlg} className={task?'task-editor':undefined} onCancel={e=>{e.preventDefault();requestClose()}} onClick={e=>{if(e.target===dlg.current&&!task)requestClose()}} aria-labelledby="dialog-title"><div className="dialog-inner"><button className="icon-button dismiss" aria-label="关闭" disabled={busy} onClick={requestClose}><Icon name="close"/></button>
