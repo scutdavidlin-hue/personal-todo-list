@@ -50,3 +50,6 @@ button.net-node{cursor:pointer;text-decoration:underline;text-underline-offset:.
 .net-actions{display:flex;gap:.45rem;flex-wrap:wrap}
 @media(max-width:420px){.net-line{display:grid;gap:.25rem}.net-line li{position:relative;padding-inline-start:1rem}.net-line li:first-child{padding-inline-start:0}.net-arrow{position:absolute;left:.12rem;transform:rotate(90deg)}.net-node{width:100%}}
 .net-uncertain .net-node{border-style:dashed;border-color:#8b948f;background:#f5f6f5;color:#37453e}
+.customer-heading,.customer-edit{margin:12px 0;padding:14px;border:1px solid #d9e0ed;border-radius:12px;background:#f8faff}.customer-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.customer-heading p{margin:4px 0;font-size:.86em}.customer-edit{max-width:680px}.customer-edit .net-actions{margin-top:12px}.customer-next{white-space:pre-wrap;overflow-wrap:anywhere}.customer-edit input,.customer-edit select,.customer-edit textarea{min-width:0;max-width:100%}
+
+.ch-head-actions{display:flex;flex:0 0 auto;gap:8px;flex-wrap:wrap}.ch-head-actions button{white-space:nowrap;justify-content:center}.ch-head>div:first-child{min-width:0}@media(max-width:680px){.ch-head{flex-direction:column}.ch-head-actions{width:100%}.ch-head-actions .primary{flex:1;min-height:44px}}
