@@ -1,3 +1,4 @@
+import { normalizeTaskNotes, TASK_TITLE_LIMIT } from "./google-tasks-core.js";
 import { taskPlannedDateReconciliation } from "./schedule-core.js";
 
 const VALID_PRIORITIES = new Set(["low", "medium", "high", "urgent"]);
@@ -43,11 +44,11 @@ function validTime(value) {
   return typeof value === "string" && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
 }
 
-function cleanOptionalString(value, name, maxLength) {
+function cleanOptionalString(value, name, maxLength, codePoints = false) {
   if (value === null) return null;
   if (typeof value !== "string") throw new Error(`${name} must be a string or null`);
   const clean = value.trim();
-  if (!clean || clean.length > maxLength) throw new Error(`${name} must contain 1-${maxLength} characters`);
+  if (!clean || (codePoints ? Array.from(clean).length : clean.length) > maxLength) throw new Error(`${name} must contain 1-${maxLength} characters`);
   return clean;
 }
 
@@ -130,10 +131,11 @@ export function normalizeTaskPatch(input = {}) {
   }
   if (hasOwn(changes, "title")) {
     if (changes.title === null) throw new Error("title cannot be cleared");
-    changes.title = cleanOptionalString(changes.title, "title", 200);
+    changes.title = cleanOptionalString(changes.title, "title", TASK_TITLE_LIMIT, true);
   }
   if (hasOwn(changes, "notes") && changes.notes !== null) {
     if (typeof changes.notes !== "string" || changes.notes.length > 10_000) throw new Error("notes must contain at most 10000 characters");
+    changes.notes = normalizeTaskNotes(changes.notes);
     if (changes.notes.split("\n").some((line) => line.trim() === "[Personal OS status: cancelled]")) throw new Error("notes cannot contain the reserved cancellation marker");
   }
   for (const field of ["due", "deadline", "requested_date"]) {

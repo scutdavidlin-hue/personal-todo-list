@@ -16,7 +16,13 @@ globalThis.fetch=async(u,opts={})=>{
  if(path==='/auth/v1/user')return Response.json({id:'fixture-owner'});
  assert.equal(new Headers(opts.headers).get('Authorization'),'Bearer synthetic-test-token');
  sent.push({path,verb,body,headers:new Headers(opts.headers)});
- if(path.endsWith('google-tasks'))return Response.json(verb==='GET'?{tasks:[task]}:{task});
+ if(path.endsWith('google-tasks')){
+  if(body?.action==='create'){
+   const made={...task,title:body.task.title,notes:body.task.notes,dueDate:body.task.dueDate};
+   return Response.json({success:true,partial:false,task:made,projection:{success:true},receipt:{task_id:made.id,task_save_status:'verified'}});
+  }
+  return Response.json(verb==='GET'?{tasks:[task]}:{task});
+ }
  if(path.endsWith('task-scheduler')&&verb==='GET'&&holdSchedule){await holdSchedule;return Response.json({schedules:[{google_task_id:'task-1',scheduled_date:'2026-12-15'}]})}
  if(path.endsWith('task-scheduler'))return Response.json(verb==='GET'?{schedules:[]}:{date_from:body.date_from,date_to:body.date_to,events:[event]});
  if(path.endsWith('task_context_links'))return Response.json(verb==='GET'?[]:[{google_task_id:'task-1',goal_plan_id:'goal-1'}]);
@@ -43,7 +49,9 @@ const day=await b.calendar('2026-12-14','2026-12-16');
 assert.deepEqual(day.items[0].days,['2026-12-14']);assert.equal(day.items[0].time,'09:30');
 assert.deepEqual((await b.goals()).map(x=>x.id),['goal-1']);
 b.star('task-1',true);assert.equal((await b.tasks())[0].star,true);
-await b.saveTask({id:'',title:'New synthetic task',date:'2026-12-16',note:'memo',goal:'goal-1',mutationKey:'synthetic-unique-key'});
+const linkedSaved=await b.saveTask({id:'',title:'New synthetic task',date:'2026-12-16',note:'memo',goal:'goal-1',mutationKey:'synthetic-unique-key'});
+assert.deepEqual(linkedSaved,{linked:true,confirmedCreate:'task-1'});
+assert.equal(sent.at(-1).body.goal_plan_id,'goal-1');
 assert.equal(sent.find(x=>x.body?.action==='create').headers.get('Idempotency-Key'),'synthetic-unique-key');
 assert.equal(sent.find(x=>x.body?.action==='create').body.task.dueDate,'2026-12-16');
 await b.saveTask({id:'task-1',title:'Edit task',date:'2026-12-14',originalDate:'2026-12-14',note:'memo'});assert(!('due' in sent.at(-1).body.changes));

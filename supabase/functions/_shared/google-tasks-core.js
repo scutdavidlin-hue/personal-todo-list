@@ -1,6 +1,11 @@
 export const GOOGLE_TASKS_SCOPE = "https://www.googleapis.com/auth/tasks";
 export const DEFAULT_TASK_LIST_TITLE = "Personal OS";
 
+export const TASK_TITLE_LIMIT = 500;
+export function normalizeTaskNotes(value) {
+  return String(value ?? "").replace(/\r\n?/g, "\n").trim();
+}
+
 const ORIGINAL_INTENT_PREFIX = "原始意图：";
 const TASK_CANCELLED_MARKER = "[Personal OS status: cancelled]";
 const TASK_STATUS = new Set(["open", "completed", "cancelled"]);
@@ -21,7 +26,7 @@ export function googleDueToDate(due) {
 }
 
 export function splitTaskNotes(value) {
-  const lines = String(value || "").split("\n");
+  const lines = String(value || "").replace(/\r\n?/g, "\n").split("\n");
   const requestLine = lines.find(line => /^\[Personal OS request: [a-zA-Z0-9:_-]+\]$/.test(line.trim()));
   const recurrenceLine = lines.find(line => /^\[Personal OS recurrence: [a-zA-Z0-9:_-]+\]$/.test(line.trim()));
   const correlation = {
@@ -51,7 +56,7 @@ export function clearTaskCancelledNotes(notes) {
 }
 
 export function composeTaskNotes(notes, originalIntent) {
-  const cleanNotes = String(notes || "").trim();
+  const cleanNotes = normalizeTaskNotes(notes);
   const cleanIntent = String(originalIntent || "").replace(/\s+/g, " ").trim();
   const combined = cleanIntent
     ? `${cleanNotes}${cleanNotes ? "\n\n" : ""}${ORIGINAL_INTENT_PREFIX}${cleanIntent}`
@@ -113,7 +118,7 @@ export function preserveTaskCorrelation(payload, task) {
 
 export function createGoogleTaskPayload(input) {
   const title = typeof input?.title === "string" ? input.title.trim() : "";
-  if (!title || title.length > 200) throw new Error("title must contain 1-200 characters");
+  if (!title || Array.from(title).length > TASK_TITLE_LIMIT) throw new Error(`title must contain 1-${TASK_TITLE_LIMIT} characters`);
   const dueDate = input.dueDate || input.due || input.date || "";
   const payload = {
     title,
@@ -128,7 +133,7 @@ export function updateGoogleTaskPayload(changes) {
   const payload = {};
   if (Object.hasOwn(changes, "title")) {
     const title = typeof changes.title === "string" ? changes.title.trim() : "";
-    if (!title || title.length > 200) throw new Error("title must contain 1-200 characters");
+    if (!title || Array.from(title).length > TASK_TITLE_LIMIT) throw new Error(`title must contain 1-${TASK_TITLE_LIMIT} characters`);
     payload.title = title;
   }
   if (Object.hasOwn(changes, "notes") || Object.hasOwn(changes, "originalIntent")) {

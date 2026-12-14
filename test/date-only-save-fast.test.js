@@ -15,20 +15,20 @@ const getCallback=s=>{
 const findHelper=name=>{
  const match=source.match(new RegExp('function '+name+'\\([^\\n]*\\n[\\s\\S]+?\\n}'));
  assert.ok(match);
- return match[0].replace('task: Record<string, unknown> | null, taskId: string, changes: Record<string, unknown>','task, taskId, changes').replace('task: Record<string, unknown>, changes: Record<string, unknown>','task, changes');
+ return match[0].replace('task: Record<string, unknown> | null, taskId: string, changes: Record<string, unknown>','task, taskId, changes').replace('task: Record<string, unknown>, changes: Record<string, unknown>','task, changes').replace('task: Record<string, unknown>, id: string, changes: Record<string, unknown>','task, id, changes');
 };
 async function run({old=false, changes, echo='good', projection={success:true,calendar_event_id:'fixture-calendar'}, finalMismatch=false, rejectPatch=false}){
  const trail=[];let reads=0;
  const id='fixture-task',user={id:'fixture-owner'},input={source:'manual'};
  const task={id,title:'Synthetic task',notes:'Keep notes',due:'2026-12-14',dueDate:'2026-12-14',status:'open',schedule:{calendar_event_id:'fixture-calendar',scheduled_start:'13:00'}};
  const stamp=()=>({...task,schedule:{...task.schedule}});
- const ctx={id,user,input,changes,ApiError:Error,
+ const ctx={id,user,input,changes,ApiError:Error,context:async()=>({}),normalizeTaskNotes:s=>String(s??'').replace(/\r\n?/g,'\n').trim(),
   verifyExpectedTaskVersion(){trail.push('version')},
   applyTaskSchedulePatch(){trail.push('scheduleValidation')},
   hasScheduleChanges:field=>Object.hasOwn(field,'due'),
   googleTaskChanges:fields=>Object.fromEntries(Object.entries(fields).filter(([k])=>['due','title','notes'].includes(k))),
   getTaskView:async(uid,tid)=>{assert.equal(uid,user.id);assert.equal(tid,id);trail.push('read');reads++;
-    const x=stamp(); if(finalMismatch&&reads===2)x.due='2026-12-14'; return x;
+    const x=stamp(); if(finalMismatch&&reads===2)x.due=x.dueDate='2026-12-14'; return x;
   },
   patchTask:async(uid,tid,c)=>{assert.equal(uid,user.id);assert.equal(tid,id);trail.push('patch');if(rejectPatch)throw Error('Google timeout');Object.assign(task,c);
     if(Object.hasOwn(c,'due'))task.dueDate=c.due;
@@ -39,8 +39,9 @@ async function run({old=false, changes, echo='good', projection={success:true,ca
   schedulerSync:async(action,tid,payload)=>{assert.equal(tid,id);trail.push('schedule:'+action);if(action==='update_task')assert.equal(JSON.stringify(payload.changes),JSON.stringify(changes));return projection;},
  };
  vm.createContext(ctx);
- vm.runInContext(findHelper('confirmedDatePatchEcho')+'\n'+findHelper('verifyProviderPatch'),ctx);
- const work=vm.runInContext('('+getCallback(old?archived:source)+')',ctx);
+ vm.runInContext(findHelper('confirmedProviderPatchEcho')+'\n'+findHelper('providerPatchMatches')+'\n'+findHelper('verifyProviderPatch'),ctx);
+ const callback=getCallback(old?archived:source);
+ const work=vm.runInContext('('+(old?callback.replace('verifyProviderPatch(writtenTask, providerChanges)','verifyProviderPatch(writtenTask, id, providerChanges)'):callback)+')',ctx);
  const result=await work({},async before=>{trail.push('auditBefore');assert.equal(before.due,'2026-12-14');});
  return {result,trail};
 }
@@ -55,14 +56,17 @@ test('exact-date edit saves the same task and reminder using one fewer verified 
   assert.equal(b.result.task.notes,'Keep notes');
  }
 });
-test('ambiguous provider echo, unsetting a date and mixed edits keep the normal full path',async()=>{
- for(const cfg of [{changes:{due:'2026-12-15'},echo:'empty'},{changes:{due:'2026-12-15'},echo:'wrong'},{changes:{due:null}},{changes:{due:'2026-12-15',notes:'Updated'}}]){
+test('ambiguous echo or date removal falls back; a matched mixed edit skips a GET',async()=>{
+ for(const cfg of [{changes:{due:'2026-12-15'},echo:'empty'},{changes:{due:'2026-12-15'},echo:'wrong'},{changes:{due:null}}]){
   const a=await run({old:true,...cfg}),b=await run(cfg);assert.deepEqual(a.trail,b.trail);
  }
+ const mixed=await run({changes:{due:'2026-12-15',notes:'Updated'}});
+ assert.equal(mixed.trail.filter(x=>x==='read').length,2);
+ assert.equal(mixed.result.task.notes,'Updated');
 });
 test('latest Google readback still required; partial schedule response remains partial',async()=>{
  const changes={due:'2026-12-16'};
- await assert.rejects(run({changes,finalMismatch:true}),/readback did not match due/);
+ await assert.rejects(run({changes,finalMismatch:true}),/写入结果还没核对成功/);
  await assert.rejects(run({changes,rejectPatch:true}),/Google timeout/);
  const projection={success:false,code:'FIXTURE_CALENDAR_PENDING'};
  const b=await run({changes,projection});
