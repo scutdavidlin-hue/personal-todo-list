@@ -57,6 +57,8 @@ export default function Page(){
  const [filter,setFilter]=useState<'month'|'week'|'star'|'done'|'unscheduled'>('month'),[task,setTask]=useState<Task|null>(null),[goal,setGoal]=useState<Goal|null>(null),[event,setEvent]=useState<Entry|null>(null),[toast,setToast]=useState('');
  const [status,setStatus]=useState<'checking'|'login'|'ready'|'error'>('checking'),[refreshTick,setRefreshTick]=useState(0),[taskState,setTaskState]=useState(''),[calState,setCalState]=useState(''),[goalState,setGoalState]=useState(''),[busy,setBusy]=useState(false),[fault,setFault]=useState(''),[discard,setDiscard]=useState(false),[composing,setComposing]=useState(false);
  const [justDone,setJustDone]=useState<Task|null>(null);
+ const [pendingToggle,setPendingToggle]=useState<{id:string,done:boolean}|null>(null);
+ const [followUpSave,setFollowUpSave]=useState<{draft:Task,status:'sending'|'retry',error?:string}|null>(null);
  useEffect(()=>{
   if('serviceWorker' in navigator)void navigator.serviceWorker.register('/personal-todo-list/sw.js',{updateViaCache:'none'}).catch(()=>{});
   const url=new URL(window.location.href);
@@ -171,34 +173,60 @@ export default function Page(){
  function moveOverflow(){if(!task)return;const {head,tail}=splitTitleOverflow(task.title);if(!tail)return;setTask({...task,title:head,note:task.note?task.note+'\n\n'+tail:tail});setFault('');setToast('多出的文字已移到备注，保存前可以再检查。')}
 
  function switchView(v:View){close();setView(v);window.scrollTo({top:0,behavior:'instant'})}
- async function operate(action:(c:Bridge)=>Promise<string>,closeAfter=true){
+ async function operate(action:(c:Bridge)=>Promise<string>,closeAfter=true,onFailure?:(message:string)=>void){
   const c=bridge.current;if(!c||operation.current||status!=='ready')return;
   operation.current=true;setBusy(true);setFault('');++ticket.current;reading.current=false;
   try{const message=await action(c);if(closeAfter)close();setToast(message);setRefreshTick(n=>n+1)}
-  catch(e){setFault(errText(e));setToast('未完成：'+errText(e));if(authError(e))setStatus('login')}
+  catch(e){if(onFailure)onFailure(errText(e));else{setFault(errText(e));setToast('未完成：'+errText(e));if(authError(e))setStatus('login')}}
   finally{operation.current=false;setBusy(false)}
  }
  function nextTask(t:Task){
+  if(followUpSave){setToast('先处理上一条跟进的保存结果。');return}
   try{const previous=snapshotPrevious(t);close();setTask({...blankTask(''),previous,followUpOf:t.id});if(t.id===justDone?.id)setJustDone(null)}
   catch(e){setToast(errText(e))}
+ }
+ function saveFollowUp(draft:Task){
+  if(operation.current||status!=='ready')return;
+  close();
+  setFollowUpSave({draft,status:'sending'});
+  void operate(async c=>{
+   const r=await c.saveTask(draft);
+   if(!r.linked)throw new Error('任务已写入，但关联尚未确认。');
+   setFollowUpSave(null);
+   return '下一步已安排，原任务保持不变';
+  },false,error=>setFollowUpSave({draft,status:'retry',error}));
  }
  function saveTask(e:React.FormEvent){
   e.preventDefault();if(!task||composing)return;
   if(!canSaveTitle(task)){setFault('任务名称最多 200 字。可以把超出部分移到备注，文字不会丢。');titleRef.current?.focus();return}
   if(draftingFollowUp&&!validFollowUpDate(task.date)){setFault('先选跟进日期。');return}
   const t={...task,title:normalizeTitle(task.title)};
+  if(draftingFollowUp){saveFollowUp(t);return}
   if(t.id&&!Object.keys(taskChanges(t)).length){close();return}
-  void operate(async c=>{const r=await c.saveTask(t);return r.linked?(draftingFollowUp?'下一步已安排，原任务保持不变':'任务已保存到 Google Tasks'):'任务已保存，未能建立目标关联，请勿重复创建'});
+  void operate(async c=>{const r=await c.saveTask(t);return r.linked?'任务已保存到 Google Tasks':'任务已保存，未能建立目标关联，请勿重复创建'});
  }
  function saveGoal(e:React.FormEvent){e.preventDefault();if(!goal?.title.trim())return;const g={...goal,title:goal.title.trim()};void operate(async c=>{await c.saveGoal(g);return '目标备忘已保存'})}
  function step(g:Goal){const old=tasks.find(t=>t.goal===g.id&&!t.done);close();setTask(old?editTask(old):{...blankTask(''),title:g.next,goal:g.id})}
  function toggle(t:Task,key:'star'|'done'){
   if(key==='star'){try{bridge.current?.star(t.id,!t.star);setTasks(a=>a.map(x=>x.id===t.id?{...x,star:!x.star}:x));setToast(t.star?'已取消本机星标':'已添加本机星标')}catch(e){setToast(errText(e))}}
-  else void operate(async c=>{await c.complete(t.id,!t.done);if(!t.done){setJustDone({...t,done:true,completedDate:todayISO()})}else if(justDone?.id===t.id){setJustDone(null)}return t.done?'已恢复待办':'已在 Google Tasks 标记完成'},false);
+  else if(!operation.current&&status==='ready'){
+   const done=!t.done;
+   setPendingToggle({id:t.id,done});
+   void operate(async c=>{
+    try {
+     const applied=await c.complete(t.id,done) as {id?:string,status?:string,done?:boolean,completedAt?:string}|null;
+     if(!applied||applied.id!==t.id||(applied.status!==(done?'completed':'open')&&applied.done!==done))throw new Error('Google Tasks 尚未确认这次状态变化，请先刷新核对。');
+     const completedDate=done?todayISO():'';
+     setTasks(rows=>rows.map(row=>row.id===t.id?{...row,done,completedDate}:row));
+     if(done)setJustDone({...t,done,completedDate});else if(justDone?.id===t.id)setJustDone(null);
+     return done?'已在 Google Tasks 标记完成':'已恢复待办';
+    } finally {setPendingToggle(null)}
+   },false);
+  }
  }
  function selectDate(d:string){setDay(d);setMonth(d.slice(0,7))}
  function move(n:number){if(span==='week'){selectDate(plus(day,n*7));return}const d=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5))-1+n,1));selectDate(ymd(d))}
- function taskRow(t:Task){return <div className="task new-task" key={t.id}><button disabled={busy} className={'task-check '+(t.done?'checked':'')} aria-label={(t.done?'恢复：':'完成：')+t.title} onClick={()=>toggle(t,'done')}>{t.done&&<Icon name="check" size={14}/>}</button><button className="task-link" onClick={()=>setTask(editTask(t))}><strong>{t.title}</strong>{t.followUpOf&&<small className="follow-up-tag">跟进待办</small>}{t.note&&<span>{t.note}</span>}</button><button className={'icon-button star '+(t.star?'starred':'')} aria-label={(t.star?'取消星标：':'加星标：')+t.title} aria-pressed={!!t.star} onClick={()=>toggle(t,'star')}><Icon name="star" size={20}/></button></div>}
+ function taskRow(t:Task){const pending=pendingToggle?.id===t.id?pendingToggle:null;return <div className="task new-task" key={t.id}><button disabled={busy} className={'task-check '+(t.done?'checked':'')} aria-label={(t.done?'恢复：':'完成：')+t.title} aria-busy={!!pending} onClick={()=>toggle(t,'done')}>{pending?<span className="write-spinner" aria-hidden="true"/>:t.done&&<Icon name="check" size={14}/>}</button><button className="task-link" onClick={()=>setTask(editTask(t))}><strong>{t.title}</strong>{pending&&<small role="status" className="follow-up-tag">{pending.done?'正在确认完成…':'正在恢复待办…'}</small>}{t.followUpOf&&<small className="follow-up-tag">跟进待办</small>}{t.note&&<span>{t.note}</span>}</button><button className={'icon-button star '+(t.star?'starred':'')} aria-label={(t.star?'取消星标：':'加星标：')+t.title} aria-pressed={!!t.star} onClick={()=>toggle(t,'star')}><Icon name="star" size={20}/></button></div>}
  return <div className="shell"><aside className="rail">
   <div className="brand"><div className="mark live-mark"><img src={ROOT+'brand-orbit-v4.png'} alt="" width={44} height={44}/></div><div><strong>Personal OS</strong><small>个人规划工作台</small></div></div>
   <div className="nav-label">规划空间</div><nav aria-label="主导航">{nav.map(s=><button key={s.id} className={view===s.id?'selected':''} onClick={()=>switchView(s.id)} aria-current={view===s.id?'page':undefined}><Icon name={s.icon}/><span>{s.label}</span></button>)}</nav>
@@ -210,6 +238,7 @@ export default function Page(){
    <div className="heading planner-heading live-heading"><div><div className="eyebrow">PERSONAL OS <span>/</span> 规划工作台</div><h1>{titles[view]}</h1><p>{desc[view]}</p></div><div className="hero-art"><img className="header-logo" src={ROOT+'brand-orbit-v4.png'} alt="" width={120} height={120}/></div></div>
   {status!=='ready'&&<section className="auth-card"><img src={ROOT+'brand-orbit-v4.png'} alt="" width={86} height={86}/><h2>{status==='checking'?'正在连接你的工作台':status==='error'?'暂未连接到工作台':'登录后查看你的日历和任务'}</h2><p>{fault||'复用 Personal OS 原有的 Google 账号，不导入副本。'}</p>{status==='login'&&<button className="primary" onClick={reconnect}>使用原有 Google 登录</button>}{status==='error'&&<button className="primary" onClick={()=>window.location.reload()}>重试连接</button>}</section>}
   {status==='ready'&&view!=='channels'&&<div className="sync-strip" role="status"><span>{taskState}</span>{view==='calendar'&&<span>{calState}</span>}<button className="textbtn" disabled={busy} onClick={requestRefresh}>刷新</button></div>}
+  {followUpSave&&<div className="follow-up-nudge write-feedback" role={followUpSave.status==='sending'?'status':'alert'}><div><strong>{followUpSave.status==='sending'?'正在保存跟进待办…':'保存结果尚未确认'}</strong><span>{followUpSave.status==='sending'?'可以继续查看页面，确认后会提示。':followUpSave.error+'。本页保留了原内容，请勿重新新建。'}</span></div>{followUpSave.status==='retry'&&<button className="subtle" disabled={busy||status!=='ready'} onClick={()=>saveFollowUp(followUpSave.draft)}>重试这条跟进</button>}</div>}
   {status==='ready'&&justDone&&(view==='calendar'||view==='tasks')&&<div className="follow-up-nudge" role="status"><div><strong>已完成</strong><span>{justDone.title}</span></div><button className="subtle" onClick={()=>nextTask(tasks.find(t=>t.id===justDone.id&&t.done)||justDone)}>安排下一步</button><button className="icon-button" aria-label="关闭完成提示" onClick={()=>setJustDone(null)}><Icon name="close" size={18}/></button></div>}
   {status==='ready'&&view==='calendar'&&<div className="calendar-layout">
    <section className="calendar-card" aria-label="日历">
