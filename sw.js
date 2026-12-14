@@ -1,4 +1,4 @@
-const CACHE_NAME = "personal-os-shell-planner-20261214-v8";
+const CACHE_NAME = "personal-os-shell-planner-20261214-v9";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -20,13 +20,13 @@ const APP_SHELL = [
   "./planner/manifest.webmanifest",
   "./planner/task-editor-core.mjs",
   "./planner/follow-up-core.mjs",
-  "./planner/planner-assets/static/chunks/402-b2101d9411ea41a3.js",
-  "./planner/planner-assets/static/chunks/app/layout-ce9207181e33e109.js",
-  "./planner/planner-assets/static/chunks/app/page-ac170386a05f6d80.js",
-  "./planner/planner-assets/static/chunks/d1854134-26dc40b955a8be5c.js",
-  "./planner/planner-assets/static/chunks/main-app-dff2462b0e285ee1.js",
+  "./planner/planner-assets/static/chunks/130-14c4406408ca954d.js",
+  "./planner/planner-assets/static/chunks/756a9ece-433924cf5e690cc1.js",
+  "./planner/planner-assets/static/chunks/app/layout-05d1a1caa3b922fe.js",
+  "./planner/planner-assets/static/chunks/app/page-3a9ce17e33e017f9.js",
+  "./planner/planner-assets/static/chunks/main-app-64df09b78e723d9f.js",
   "./planner/planner-assets/static/chunks/polyfills-42372ed130431b0a.js",
-  "./planner/planner-assets/static/chunks/webpack-579ecbebf1dda03c.js",
+  "./planner/planner-assets/static/chunks/webpack-2169c0508a710cbc.js",
   "./planner/planner-assets/static/css/22492d6feaa0e625.css",
   "./planner/planner-assets/static/css/cd9ff605a299746d.css"
 ];
@@ -60,6 +60,19 @@ self.addEventListener("fetch", (event) => {
     if (["code", "access_token", "refresh_token", "error"].some(key => url.searchParams.has(key))) return;
     const fallback = url.pathname.includes("/planner/") ? "./planner/" : "./index.html";
     event.respondWith(networkFirst(request, fallback));
+    return;
+  }
+
+  // Fingerprinted Next assets are immutable; mutable bridge/config remain network-first.
+  if (url.pathname.includes("/planner/planner-assets/static/") &&
+      /-[a-f0-9]{12,}\.(?:js|css)$/i.test(url.pathname)) {
+    event.respondWith(caches.open(CACHE_NAME).then(async (cache) => {
+      const hit = await cache.match(request);
+      if (hit) return hit;
+      const response = await fetch(request);
+      if (response.ok) await cache.put(request, response.clone());
+      return response;
+    }));
     return;
   }
 
