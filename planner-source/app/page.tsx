@@ -133,7 +133,7 @@ export default function Page(){
  const shown=tasks.filter(t=>filter==='done'?t.done:!t.done&&(filter==='star'?t.star:filter==='unscheduled'?!t.date:!!t.date&&t.date<=plus(today,filter==='week'?6:29)));
  const groups=Array.from(new Set(shown.map(t=>t.date))).sort((a,b)=>!a?1:!b?-1:a.localeCompare(b));
  const titles={calendar:'把接下来排清楚。',tasks:'任务清单',goals:'想长期做的事。',channels:'人到企业，路径看得见。'};
- const desc={calendar:'同一张日历，看清日程和到期任务。',tasks:'照着日期往下看，知道这周和接下来一个月要做什么。',goals:'像备忘录一样记下方向；想清楚了，再把下一步变成待办。',channels:'记录一层到三层关系，按企业查从谁开始。'};
+ const desc={calendar:'同一张日历，看清日程和到期任务。',tasks:'照着日期往下看，知道这周和接下来一个月要做什么。',goals:'像备忘录一样记下方向；想清楚了，再把下一步变成待办。',channels:'点客户看来源链，点渠道联系人看上下游。'};
  function close(){setTask(null);setGoal(null);setEvent(null);setFault('');setDiscard(false);setComposing(false)}
  function requestClose(){if(operation.current)return;if(task&&(task.id?Object.keys(taskChanges(task)).length>0:!!(task.title.trim()||task.note.trim()))){setDiscard(true);return}close()}
  function moveOverflow(){if(!task)return;const {head,tail}=splitTitleOverflow(task.title);if(!tail)return;setTask({...task,title:head,note:task.note?task.note+'\n\n'+tail:tail});setFault('');setToast('多出的文字已移到备注，保存前可以再检查。')}
