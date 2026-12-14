@@ -75,12 +75,13 @@ export default function Page(){
  useEffect(()=>{
   let valid=true;
   const load=async()=>{
-   let mod;
-   for(let attempt=0;attempt<20;attempt++){
-    if((window as Window & {TASK_SYNC_CONFIG?:unknown}).TASK_SYNC_CONFIG)break;
-    await new Promise(r=>setTimeout(r,120));
-   }
-   mod=await import(/* webpackIgnore: true */ ROOT+'cloud-bridge.mjs');
+   const configReady=async()=>{
+    for(let attempt=0;attempt<20;attempt++){
+     if((window as Window & {TASK_SYNC_CONFIG?:unknown}).TASK_SYNC_CONFIG)return;
+     await new Promise(r=>setTimeout(r,120));
+    }
+   };
+   const [mod]=await Promise.all([import(/* webpackIgnore: true */ ROOT+'cloud-bridge.mjs'),configReady()]);
    if(!valid)return;
    bridge.current=mod.createPlannerBridge();
    const ok=await bridge.current!.session();

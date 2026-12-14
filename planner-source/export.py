@@ -14,6 +14,11 @@ for p in source.rglob('*'):
     out = target.joinpath(*(('planner-assets', *rel.parts[1:]) if rel.parts[0] == '_next' else rel.parts))
     out.parent.mkdir(parents=True, exist_ok=True)
     if p.suffix in {'.html','.js','.css','.txt','.json'}:
-        out.write_bytes(p.read_bytes().replace(b'/_next/', b'/planner-assets/'))
+        data = p.read_bytes().replace(b'/_next/', b'/planner-assets/')
+        if rel == Path('index.html'):
+            # Fetch the public module while Next hydrates; it still initializes after config and before auth.
+            preload = b'<link rel="modulepreload" href="/personal-todo-list/planner/cloud-bridge.mjs"/>'
+            data = data.replace(b'<head>', b'<head>' + preload, 1)
+        out.write_bytes(data)
     else:
         shutil.copyfile(p, out)
