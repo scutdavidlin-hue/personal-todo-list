@@ -22,3 +22,5 @@ jobs:
           node-version: '22'
       - name: Multi-day recurrence and legacy rules
         run: node --test supabase/functions/tests/multi-weekday-recurrence.test.mjs
+      - name: Date-only task edit and verified readback
+        run: node --test test/date-only-save-fast.test.js test/task-resolution-integration.test.js
