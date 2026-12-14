@@ -1,6 +1,6 @@
 import { TaskCloudClient } from '../src/cloud-client.js';
 import { eventOnDay, shanghaiTime } from '../src/calendar-view.js';
-import {taskChanges,normalizeTitle,verifiedRename} from './task-editor-core.mjs';
+import {taskChanges,normalizeTitle,verifiedTaskEdit} from './task-editor-core.mjs';
 
 import {notesWithPrevious,splitFollowUpNote,validFollowUpDate} from './follow-up-core.mjs';
 
@@ -71,10 +71,14 @@ export function createPlannerBridge(){
   if(t.id){
    const changes=taskChanges(t);
    if(Object.hasOwn(changes,'notes')&&t.previous)changes.notes=notesWithPrevious(changes.notes,t.previous);
-   if(Object.keys(changes).length===1&&Object.hasOwn(changes,'title')&&t.mutationKey){
-    const r=await client.updateTask(t.id,changes,{idempotencyKey:t.mutationKey,fullResponse:true});
-    const title=verifiedRename(r,t.id,changes.title);
-    return {linked:true,confirmedTitle:title};
+   if(Object.keys(changes).length&&t.mutationKey){
+    const result=await client.updateTask(t.id,changes,{idempotencyKey:t.mutationKey,fullResponse:true});
+    const confirmed=verifiedTaskEdit(result,t.id,changes);
+    const fields={};
+    if(Object.hasOwn(changes,'title'))fields.title=confirmed.title;
+    if(Object.hasOwn(changes,'notes'))fields.note=splitFollowUpNote(confirmed.notes).note;
+    if(Object.hasOwn(changes,'due'))Object.assign(fields,{date:date(confirmed.dueDate||confirmed.due||confirmed.date),scheduledDate:date(confirmed.schedule?.scheduled_date||confirmed.requested_date),time:confirmed.schedule?.scheduled_start?.slice(0,5)||confirmed.requested_time||undefined,projection:confirmed.calendar_event_id||''});
+    return {linked:true,confirmedEdit:fields};
    }
    if(Object.keys(changes).length)await client.updateTask(t.id,changes);
    return {linked:true};

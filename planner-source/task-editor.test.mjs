@@ -18,10 +18,14 @@ const updated={...draft,title:x};assert.deepEqual(taskChanges(updated),{title:x,
 assert.deepEqual(taskChanges({...updated,date:''}),{title:x,notes:'补充',due:null});
 console.log('PASS: multiline title below/at/above backend limit, code-point-safe overflow, original long title/due preservation, and provider validation');
 
-const {verifiedRename}=await import('../planner/task-editor-core.mjs');
-const receipt={success:true,partial:false,receipt:{task_save_status:'verified'},task:{id:'existing',title:'新标题'},projection:{success:true}};
-assert.equal(verifiedRename(receipt,'existing','新标题'),'新标题');
-assert.throws(()=>verifiedRename({...receipt,partial:true,success:false},'existing','新标题'),/日历尚未同步/);
-assert.throws(()=>verifiedRename({...receipt,projection:{success:true,sync_required:true}},'existing','新标题'),/尚未确认/);
-assert.throws(()=>verifiedRename(receipt,'different','新标题'),/尚未确认/);
-assert.throws(()=>verifiedRename(receipt,'existing','其他标题'),/尚未确认/);
+
+const {verifiedTaskEdit}=await import('../planner/task-editor-core.mjs');
+const task={id:'existing',title:'新标题',notes:'新说明',dueDate:'2026-12-17'};
+const receipt={success:true,partial:false,receipt:{task_save_status:'verified'},task,projection:{success:true}};
+const mixed={title:task.title,notes:task.notes,due:task.dueDate};
+assert.equal(verifiedTaskEdit(receipt,'existing',mixed),task);
+assert.throws(()=>verifiedTaskEdit({...receipt,partial:true,success:false},'existing',mixed),/日历尚未同步/);
+assert.throws(()=>verifiedTaskEdit({...receipt,projection:{success:true,sync_required:true}},'existing',mixed),/尚未确认/);
+assert.throws(()=>verifiedTaskEdit(receipt,'different',mixed),/尚未确认/);
+for(const key of Object.keys(mixed))assert.throws(()=>verifiedTaskEdit(receipt,'existing',{...mixed,[key]:'不一致'}),/尚未确认/);
+assert.equal(verifiedTaskEdit({...receipt,task:{id:'existing',dueDate:null}},'existing',{due:null}).dueDate,null);

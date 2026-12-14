@@ -22,13 +22,19 @@ export function canSaveTitle(task){
  return title.length<=TASK_TITLE_LIMIT;
 }
 
-export function verifiedRename(response, id, title) {
- const confirmed = response?.receipt?.task_save_status === 'verified' && response.task?.id === id && response.task.title === title;
+
+export function verifiedTaskEdit(response, id, changes) {
+ const task = response?.task;
+ const date = String(task?.dueDate || task?.due || task?.date || '').slice(0,10) || null;
+ const confirmed = response?.receipt?.task_save_status === 'verified' && task?.id === id &&
+   (!Object.hasOwn(changes,'title') || task.title === changes.title) &&
+   (!Object.hasOwn(changes,'notes') || String(task.notes || '').trim() === String(changes.notes || '').trim()) &&
+   (!Object.hasOwn(changes,'due') || date === changes.due);
  if(confirmed && (response.partial === true || response.success === false)){
-  throw new Error('Google Tasks 已确认新名称，但日历尚未同步。');
+  throw new Error('Google Tasks 已确认修改，但日历尚未同步。');
  }
  if(!confirmed || response.success !== true || response.partial !== false || response.projection?.success !== true || response.projection?.sync_required === true){
-  throw new Error('新名称的保存结果尚未确认。');
+  throw new Error('任务修改的保存结果尚未确认。');
  }
- return title;
+ return task;
 }
