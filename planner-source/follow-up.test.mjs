@@ -1,0 +1,35 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {snapshotPrevious,splitFollowUpNote,notesWithPrevious,validFollowUpDate} from '../planner/follow-up-core.mjs';
+import {resolveTaskIntent,buildResolutionMutationPlan} from '../supabase/functions/_shared/task-resolution-engine.js';
+import {createGoogleTaskPayload,toTaskModel} from '../supabase/functions/_shared/google-tasks-core.js';
+const original={id:'sample_previous',title:'梳理初次会谈',date:'2026-12-14',note:'已明确报价范围。\n待对方反馈时间。',done:true,completedDate:'2026-12-14',status:'completed'};
+test('Google Tasks completes separately and stores the previous result across devices',()=>{
+ const previous=snapshotPrevious(original);
+ const input={title:'确认试点反馈',notes:notesWithPrevious('沟通时核对两项',previous),dueDate:'2026-12-21',requested_date:'2026-12-21',task_type:'follow_up',follow_up_of:original.id};
+ const r=resolveTaskIntent(input,{tasks:[original]});
+ const plan=buildResolutionMutationPlan(input,r);
+ assert.equal(r.decision,'NEW');
+ assert.equal(plan.operations.length,1);
+ assert.equal(plan.operations[0].type,'create');
+ assert.equal(plan.relationships[0].from_task_id,original.id);
+ const p=createGoogleTaskPayload(plan.operations[0].task);
+ assert.equal(p.due,'2026-12-21T00:00:00.000Z');
+ assert.equal(p.status,undefined);
+ const round=toTaskModel({...p,id:'sample_followup',status:'needsAction'});
+ const {note,previous:saved}=splitFollowUpNote(round.notes);
+ assert.equal(round.id,'sample_followup');assert.equal(round.done,false);
+ assert.equal(note,'沟通时核对两项');assert.equal(saved.id,original.id);
+ assert.equal(saved.title,original.title);assert.equal(saved.note,original.note);
+ assert.deepEqual(splitFollowUpNote(notesWithPrevious('改自己的备注，不改上一步',saved)).previous,saved);
+ assert.equal(original.done,true);assert.equal(original.date,'2026-12-14');
+});
+test('date handling and saved notes are bounded without losing previous history',()=>{
+ assert.equal(validFollowUpDate('2026-02-30'),false);
+ assert.equal(validFollowUpDate('2028-02-29'),true);
+ assert.equal(validFollowUpDate(''),false);
+ const snapshot=snapshotPrevious({...original,note:'测试'.repeat(1000)});
+ assert.ok(snapshot.note.includes('见原任务'));
+ assert.throws(()=>notesWithPrevious('甲'.repeat(8000),snapshot),/备注太长/);
+ assert.equal(splitFollowUpNote('任意旧备注\n没有数据标记').previous,null);
+});

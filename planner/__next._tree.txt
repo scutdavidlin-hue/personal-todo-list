@@ -1,3 +1,3 @@
-:HL["/personal-todo-list/planner/planner-assets/static/css/1a237cc5408e99aa.css","style"]
+:HL["/personal-todo-list/planner/planner-assets/static/css/cd9ff605a299746d.css","style"]
 :HL["/personal-todo-list/planner/planner-assets/static/css/22492d6feaa0e625.css","style"]
-0:{"tree":{"name":"","param":null,"prefetchHints":4176,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":4256,"slots":null}}},"staleTime":300,"buildId":"PajpA5504nTBvDcJOgmir"}
+0:{"tree":{"name":"","param":null,"prefetchHints":4176,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":4256,"slots":null}}},"staleTime":300,"buildId":"4x3qLeC1i4uSchPfgyW49"}

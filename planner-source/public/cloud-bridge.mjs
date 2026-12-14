@@ -2,6 +2,8 @@ import { TaskCloudClient } from '../src/cloud-client.js';
 import { eventOnDay, shanghaiTime } from '../src/calendar-view.js';
 import {taskChanges,normalizeTitle} from './task-editor-core.mjs';
 
+import {notesWithPrevious,splitFollowUpNote,validFollowUpDate} from './follow-up-core.mjs';
+
 const ROOT='/personal-todo-list/';
 const KEY='personal-os-planner-return-v1';
 const GOAL_MARK='personal-os-planner-goal-v1';
@@ -31,11 +33,15 @@ export function createPlannerBridge(){
   const [rows, links, schedules] = await Promise.all([client.getTasks(),client.listTaskContextLinks().catch(()=>[]),client.listSchedules().catch(()=>({}))]);
   const star=readStars(owner);
   const schedule=new Map((schedules.schedules||[]).map(s=>[s.google_task_id,s]));
-  return rows.filter(t=>t.status!=='cancelled').map(t=>({
-   id:t.id,title:t.title,note:t.notes||'',date:date(t.dueDate||t.date),scheduledDate:date(schedule.get(t.id)?.scheduled_date),
+  return rows.filter(t=>t.status!=='cancelled').map(t=>{
+   const parsed=splitFollowUpNote(t.notes), meta=schedule.get(t.id);
+   return {
+   id:t.id,title:t.title,note:parsed.previous?parsed.note:(t.notes||''),previous:parsed.previous,
+   followUpOf:meta?.follow_up_of||parsed.previous?.id,completedDate:t.completedAt?shanghaiTime(t.completedAt).slice(0,10):'',
+   date:date(t.dueDate||t.date),scheduledDate:date(schedule.get(t.id)?.scheduled_date),
    time:schedule.get(t.id)?.scheduled_start?.slice(0,5)||t.time,projection:schedule.get(t.id)?.calendar_event_id||'',
    done:t.done,star:Object.hasOwn(star,t.id)?star[t.id]:t.priority==='high',goal:links.find(l=>l.google_task_id===t.id)?.goal_plan_id||undefined
-  }));
+  }});
  }
  async function calendar(from,to){
   const result=await client.listCalendarEvents({dateFrom:from,dateTo:to,limit:100});
@@ -51,10 +57,17 @@ export function createPlannerBridge(){
  async function saveTask(t){
   if(t.id){
    const changes=taskChanges(t);
+   if(Object.hasOwn(changes,'notes')&&t.previous)changes.notes=notesWithPrevious(changes.notes,t.previous);
    if(Object.keys(changes).length)await client.updateTask(t.id,changes);
    return {linked:true};
   }
-  const added=await client.createTask({title:normalizeTitle(t.title),notes:t.note,dueDate:t.date||null,source:'manual',originalIntent:t.title,idempotency_key:t.mutationKey});
+  if(t.previous&&!validFollowUpDate(t.date))throw new Error('请选定跟进日期再保存。');
+  const data={title:normalizeTitle(t.title),notes:notesWithPrevious(t.note,t.previous),dueDate:t.date||null,source:'manual',originalIntent:t.title,idempotency_key:t.mutationKey};
+  if(t.previous)Object.assign(data,{task_type:'follow_up',follow_up_of:t.previous.id,requested_date:t.date});
+  const added=await client.createTask(data);
+  if(t.previous&&(!added?.id||added.id===t.previous.id||date(added.dueDate||added.date)!==t.date||splitFollowUpNote(added.notes).previous?.id!==t.previous.id)){
+   throw new Error('跟进待办尚未核实，请刷新查看；不要重复创建。');
+  }
   if(t.goal){try{await client.linkTaskContext(added.id,t.goal)}catch{return {linked:false}}}
   return {linked:true};
  }
