@@ -103,10 +103,13 @@ export function createPlannerBridge(){
  async function goals(){
   return (await client.listGoals()).filter(g=>g.type==='LongTermItem'&&g.original_input===GOAL_MARK&&!['Archived','Dropped'].includes(g.status)).map(goalView);
  }
- async function saveGoal(g){
+ async function saveGoal(g,body){
   const data={title:g.title,description:g.next,horizon:g.scope};
-  if(g.id)await client.updateGoal(g.id,data);
-  else await client.createGoal({...data,status:'Thinking',type:'LongTermItem',category:'Personal',original_input:GOAL_MARK});
+  if(g.id){
+   const changed=typeof body==='string';
+   const saved=await client.updateGoal(g.id,changed?{...data,notes:body}:data);
+   if(changed&&saved.notes!==body)throw new Error('未能确认正文已保存，请核对后重试。');
+  }else await client.createGoal({...data,status:'Thinking',type:'LongTermItem',category:'Personal',original_input:GOAL_MARK});
  }
  function star(id,on){
   const stored=readStars(owner);
