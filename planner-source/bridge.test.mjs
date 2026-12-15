@@ -26,7 +26,7 @@ globalThis.fetch=async(u,opts={})=>{
  if(path.endsWith('task-scheduler')&&verb==='GET'&&holdSchedule){await holdSchedule;return Response.json({schedules:[{google_task_id:'task-1',scheduled_date:'2026-12-15'}]})}
  if(path.endsWith('task-scheduler'))return Response.json(verb==='GET'?{schedules:[]}:{date_from:body.date_from,date_to:body.date_to,events:[event]});
  if(path.endsWith('task_context_links'))return Response.json(verb==='GET'?[]:[{google_task_id:'task-1',goal_plan_id:'goal-1'}]);
- if(path.endsWith('goals_plans'))return Response.json(verb==='GET'?[fixtureGoal,{...fixtureGoal,id:'legacy',original_input:'old data'}]:[fixtureGoal]);
+ if(path.endsWith('goals_plans')){if(verb==='PATCH')Object.assign(fixtureGoal,body);return Response.json(verb==='GET'?[fixtureGoal,{...fixtureGoal,id:'legacy',original_input:'old data'}]:[fixtureGoal]);}
  throw Error('Unexpected fixture route');
 };
 const {createPlannerBridge}=await import('../planner/cloud-bridge.mjs');
@@ -63,6 +63,13 @@ assert.equal('notes' in sent.at(-1).body,false);
 await b.saveGoal({id:'goal-1',title:'Changed title',note:'Do not send this',scope:'long',next:'Next'});
 assert.equal(sent.at(-1).verb,'PATCH');
 assert.deepEqual(sent.at(-1).body,{title:'Changed title',description:'Next',horizon:'long'});
+const newBody='第一行：测试目标\n第二行：测试内容';
+await b.saveGoal({id:'goal-1',title:'Changed title',scope:'long',next:'Next'},newBody);
+assert.deepEqual(sent.at(-1).body,{title:'Changed title',description:'Next',horizon:'long',notes:newBody});
+assert.equal((await b.goals())[0].note,newBody);
+await b.saveGoal({id:'goal-1',title:'Changed title',scope:'long',next:'Next'},'');
+assert.equal(sent.at(-1).body.notes,'');
+assert.equal((await b.goals())[0].note,'');
 b.login();assert.equal(new URL(authURL).searchParams.get('redirect_to'),'https://example.test/personal-todo-list/index.html');
 assert.equal(sessionStorage.getItem('personal-os-planner-return-v1'),'1');
 console.log('PASS: unchanged Google client, signed-out gate, live route contracts, synthetic Tasks & Calendar, goal store, due preservation, OAuth return');
