@@ -14,7 +14,7 @@ function requireConfig(){
 }
 const date=x=>/^\d{4}-\d{2}-\d{2}/.exec(String(x||''))?.[0]||'';
 function goalView(g){
- return {id:g.id,title:g.title,scope:g.horizon,next:g.description||''};
+ return {id:g.id,title:g.title,scope:g.horizon,note:typeof g.notes==='string'?g.notes:'',next:g.description||''};
 }
 function readStars(id){
  try{return JSON.parse(localStorage.getItem('personal-os-planner-stars-v1:'+id)||'{}')}catch{return {}}
