@@ -1,4 +1,4 @@
-const CACHE_NAME = "personal-os-shell-planner-20261215-tab-switch-v20";
+const CACHE_NAME = "personal-os-shell-planner-20261215-icon-family-v22";
 const APP_SHELL = [
   "./",
   "./index.html",
