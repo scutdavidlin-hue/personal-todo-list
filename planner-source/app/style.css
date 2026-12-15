@@ -70,3 +70,6 @@ dialog{width:min(440px,calc(100% - 28px));border:1px solid #d8e1f0;border-radius
 .entry-preview .entry-lines>span:nth-child(3){width:53%}
 
 .task-check.pending-check{opacity:.7}.task-check.pending-check::before{outline:1px dashed currentColor;outline-offset:2px}
+
+.task-show-more{display:block;width:100%;padding:15px;min-height:44px;border-top:1px solid var(--line)}
+.rail nav button{transition:none}
