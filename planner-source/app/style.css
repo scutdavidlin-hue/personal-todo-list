@@ -244,3 +244,11 @@ dialog{width:min(440px,calc(100% - 28px));border:1px solid #d8e1f0;border-radius
  .view-calendar .weather-hint{font-size:10px}
  .view-calendar .weather-glyph{width:30px;height:30px}
 }
+
+/* Match mobile touch targets without pushing the short calendar past the fold. */
+@media(max-width:680px){
+ .view-calendar .calendar-controls .segments button,.view-calendar .calendar-controls .icon-button{width:44px;min-width:44px;height:44px;min-height:44px}
+}
+@media(max-width:680px) and (max-height:715px){
+ .view-calendar .calendar-toolbar{padding-block:1px}
+}
