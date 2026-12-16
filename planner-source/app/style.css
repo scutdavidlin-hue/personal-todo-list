@@ -75,3 +75,44 @@ dialog{width:min(440px,calc(100% - 28px));border:1px solid #d8e1f0;border-radius
 .rail nav button{transition:none}
 
 #goal-body{display:block;width:100%;min-width:0;min-height:116px;max-height:260px;font-size:16px;line-height:1.55;resize:vertical;overflow-y:auto;scroll-margin-block:10px}
+
+/* Cut-paper home, isolated design preview. The work itself stays visible. */
+:root{--ink:#20254a;--muted:#555a70;--muted2:#565a70;--line:#dfd9ce;--bg:#f7f2e8;--white:#fffdfa;--navy:#253382;--indigo:#233394;--lime:#f6bf58;--shadow:none}
+.top,.calendar-card,.day-panel,.list-panel,.plan-card,dialog{background:var(--white);box-shadow:none}
+.rail{background:#253382}
+.live-mark{background:#233394;border:0;border-radius:12px}
+.live-heading{padding:21px 24px;min-height:111px;background:#233394;border:0;border-radius:18px;color:#fff6df}
+.live-heading h1{color:#fff7e8;font-size:clamp(31px,4vw,47px);letter-spacing:-.035em;margin-top:8px}
+.live-heading p{color:#f3eede;opacity:.88}
+.live-heading .eyebrow{color:#ffdf8d;display:flex;align-items:center;gap:.55rem}
+.live-heading .eyebrow i{width:.58rem;height:.58rem;border-radius:50%;background:#f4b849}
+.live-heading>div:first-child{max-width:72%}
+.live-heading .hero-art{position:absolute;right:16px;inset-block:0;display:grid;place-items:center;width:112px}
+.live-heading .hero-art .header-logo{box-shadow:none;border-radius:0;width:92px;height:92px;object-fit:contain;opacity:1}
+.primary{background:var(--indigo);min-height:44px;border-radius:12px}
+.calendar-toolbar h2,.day-panel h2{letter-spacing:-.03em}
+.calendar-grid.dates button{transition:none}
+.calendar-grid.dates button[aria-pressed=true]{background:var(--indigo);color:#fff;border-color:transparent}
+.calendar-grid.dates button[aria-pressed=true] .e-dot,.calendar-grid.dates button[aria-pressed=true] .t-dot{background:#ffdb81}
+.calendar-grid.dates button.anchor:not([aria-pressed=true]){background:#f9e8b9}
+.task:hover{background:#f8f2e5}.calendar-card,.day-panel,.list-panel,.plan-card{border-radius:17px}
+.task-editor-actions{background:#fffdfa}
+.sync-strip{background:#f3ecdd;border-color:#e1d7c9}
+.follow-up-nudge{background:#f7eacc;border-color:#e4ca93}
+.task-link small,.task-link .follow-up-tag{color:#565a70}
+@media(max-width:680px){
+ .rail{background:#fffdfa;border-top:1px solid #dfd9ce}
+ .rail nav button{color:#515577;border-radius:11px;min-height:44px}
+ .rail nav button.selected{background:#f1e6ba;color:#243383}
+ .workspace .top{height:56px;padding-inline:14px}
+ .planner-main{padding:13px 13px 0}
+ .live-heading{min-height:103px;padding:15px 17px}
+ .live-heading h1{font-size:clamp(24px,7vw,35px)}
+ .live-heading p{font-size:13px;line-height:1.45;margin-bottom:0}
+ .live-heading .hero-art{right:9px;width:74px}
+ .live-heading .hero-art .header-logo{width:65px;height:65px}
+}
+.live-heading .hero-art:before,.live-heading .hero-art:after{content:none}
+.live-heading .header-logo{animation:none;transform:none}
+.dates button.anchor[aria-pressed=true] .date-number{color:#fff5db}
+.day-panel-head{background:#f5ecd6;border-bottom-color:var(--line)}

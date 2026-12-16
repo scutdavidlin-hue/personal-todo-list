@@ -182,7 +182,7 @@ export default function Page(){
  },[tasks,filter,today]);
  const taskGroups=useMemo(()=>byDay(filteredTasks.slice(0,visibleTaskCount),t=>[t.date]),[filteredTasks,visibleTaskCount]);
  const groups=Array.from(taskGroups.keys());
- const titles={calendar:'把接下来排清楚。',tasks:'任务清单',goals:'想长期做的事。'};
+ const titles={calendar:'把日子排清楚。',tasks:'任务清单',goals:'想长期做的事。'};
  const desc={calendar:'同一张日历，看清日程和到期任务。',tasks:'照着日期往下看，知道这周和接下来一个月要做什么。',goals:'像备忘录一样记下方向；想清楚了，再把下一步变成待办。'};
  function close(){setTask(null);setGoal(null);setEvent(null);setFault('');setDiscard(false);setComposing(false)}
  function requestClose(){if(operation.current)return;if((goal?.id&&(goal.note??'')!==(goal.originalNote??''))||task&&(task.id?Object.keys(taskChanges(task)).length>0:!!(task.title.trim()||task.note.trim()||(task.previous&&task.date)))){setDiscard(true);return}close()}
@@ -289,14 +289,14 @@ export default function Page(){
  function move(n:number){if(span==='week'){selectDate(plus(day,n*7));return}const d=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5))-1+n,1));selectDate(ymd(d))}
  function taskRow(t:Task){const pending=pendingToggle?.id===t.id?pendingToggle:null;const visibleDone=pending?.done??Boolean(t.done);return <div className="task new-task" key={t.id}><button disabled={busy||!!pending} className={'task-check '+(visibleDone?'checked':'')+(pending?' pending-check':'')} aria-label={(t.done?'恢复：':'完成：')+t.title} aria-busy={!!pending} onClick={()=>toggle(t,'done')}>{visibleDone&&<Icon name="check" size={14}/>}</button><button className="task-link" disabled={editSave?.draft.id===t.id} onClick={()=>setTask(editTask(t))}><strong>{t.title}</strong>{editSave?.draft.id===t.id&&<small className="follow-up-tag">{editSave.status==='sending'?'正在保存修改…':'修改待确认'}</small>}{pending&&<small role="status" className="follow-up-tag">{pending.done?'正在确认完成…':'正在恢复待办…'}</small>}{t.followUpOf&&<small className="follow-up-tag">跟进待办</small>}{t.note&&<span>{t.note}</span>}</button><button className={'icon-button star '+(t.star?'starred':'')} aria-label={(t.star?'取消星标：':'加星标：')+t.title} aria-pressed={!!t.star} onClick={()=>toggle(t,'star')}><Icon name="star" size={20}/></button></div>}
  return <div className="shell"><aside className="rail">
-  <div className="brand"><div className="mark live-mark"><img src={ROOT+'brand-orbit-v4-240.png'} alt="" width={44} height={44}/></div><div><strong>Personal OS</strong><small>个人规划工作台</small></div></div>
+  <div className="brand"><div className="mark live-mark"><img src={ROOT+'paper-motif-v1.png'} alt="" width={44} height={44}/></div><div><strong>Personal OS</strong><small>个人规划工作台</small></div></div>
   <div className="nav-label">规划空间</div><nav aria-label="主导航">{nav.map(s=><button key={s.id} className={view===s.id?'selected':''} onClick={()=>switchView(s.id)} aria-current={view===s.id?'page':undefined}><Icon name={s.icon}/><span>{s.label}</span></button>)}</nav>
   <button className="rail-add" disabled={status!=='ready'} onClick={()=>setTask(blankTask(view==='calendar'?day:''))}><Icon name="plus" size={19}/> 记一件事 <kbd>⌘ K</kbd></button>
   <div className="rail-bottom"><div className="sandbox"><i/>个人规划空间</div><p>Google Calendar · Google Tasks</p></div>
  </aside><div className="workspace">
   <header className="top"><div className="crumb"><span>Personal OS</span><Icon name="chevron" size={14}/><strong>{nav.find(s=>s.id===view)?.label}</strong></div><div className="top-actions"><span className="preview-tag live-badge"><i/>{status==='ready'?'已登录':'私人工作台'}</span><button className="primary" disabled={status!=='ready'} onClick={()=>view==='goals'?setGoal(blankGoal()):setTask(blankTask(view==='calendar'?day:''))}><Icon name="plus" size={18}/> {view==='goals'?'写个目标':'记一件事'}</button></div></header>
   <main className="planner-main">
-   <div className="heading planner-heading live-heading"><div><div className="eyebrow">PERSONAL OS <span>/</span> 规划工作台</div><h1>{titles[view]}</h1><p>{desc[view]}</p></div><div className="hero-art"><img className="header-logo" src={ROOT+'brand-orbit-v4-240.png'} alt="" width={120} height={120}/></div></div>
+   <div className="heading planner-heading live-heading"><div><div className="eyebrow"><i aria-hidden="true"/> {view==='calendar'?monthLabel(month):view==='tasks'?'和时间做朋友':'给长远留一页'}</div><h1>{titles[view]}</h1><p>{desc[view]}</p></div><div className="hero-art"><svg className="header-logo" viewBox="0 0 100 100" aria-hidden="true"><path fill="#fff1d5" d="M50 8a42 42 0 0 0-38 36Q35 36 50 50Zm0 42L92 38A42 42 0 0 1 50 92ZM8 52A42 42 0 0 0 40 92Q35 69 50 50Z"/><circle cx="77" cy="22" r="8" fill="#ffc14c"/></svg></div></div>
   {status==='checking'&&<div className="calendar-layout entry-preview" aria-busy="true">
    <section className="calendar-card" aria-label="日历准备中">
     <div className="calendar-toolbar"><div><span className="cal-kicker">规划视图</span><h2>日历</h2></div></div>

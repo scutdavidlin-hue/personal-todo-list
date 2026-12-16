@@ -1,4 +1,4 @@
-const CACHE_NAME = "personal-os-shell-planner-20261216-v24-icon2d1";
+const CACHE_NAME = "personal-os-shell-planner-20261216-paper-v1";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -15,18 +15,18 @@ const APP_SHELL = [
   "./planner/icon-192-2d-v1.png",
   "./planner/icon-512-2d-v1.png",
   "./planner/apple-touch-2d-v1.png",
-  "./planner/brand-orbit-v4-240.png",
+  "./planner/paper-motif-v1.png",
   "./planner/favicon-2d-v1.png",
   "./planner/manifest.webmanifest",
   "./planner/task-editor-core.mjs",
   "./planner/follow-up-core.mjs",
-  "./planner/planner-assets/static/css/dd4802f4a7b108df.css",
+  "./planner/planner-assets/static/css/529ccabe7661ae70.css",
   "./planner/planner-assets/static/chunks/webpack-2f7276e52d2e3215.js",
   "./planner/planner-assets/static/chunks/4bd1b696-92152b0f5947070d.js",
   "./planner/planner-assets/static/chunks/794-3bebb44fc87ca728.js",
   "./planner/planner-assets/static/chunks/main-app-d90c9db09ac1ed19.js",
   "./planner/planner-assets/static/chunks/app/layout-3e7c51df603158d7.js",
-  "./planner/planner-assets/static/chunks/app/page-904449ab0444d868.js",
+  "./planner/planner-assets/static/chunks/app/page-a1521ce63841e294.js",
   "./planner/planner-assets/static/chunks/polyfills-42372ed130431b0a.js",
 ];
 
