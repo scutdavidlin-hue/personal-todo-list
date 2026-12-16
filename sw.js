@@ -1,4 +1,4 @@
-const CACHE_NAME = "personal-os-shell-planner-20261216-weather-fill-v1";
+const CACHE_NAME = "personal-os-shell-planner-20261216-mobile-calendar-touch-v1";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -20,7 +20,7 @@ const APP_SHELL = [
   "./planner/manifest.webmanifest",
   "./planner/task-editor-core.mjs",
   "./planner/follow-up-core.mjs",
-  "./planner/planner-assets/static/css/f3d18a43cfc2aa79.css",
+  "./planner/planner-assets/static/css/8972dec24b2cf7bf.css",
   "./planner/planner-assets/static/chunks/webpack-2f7276e52d2e3215.js",
   "./planner/planner-assets/static/chunks/4bd1b696-92152b0f5947070d.js",
   "./planner/planner-assets/static/chunks/794-3bebb44fc87ca728.js",
