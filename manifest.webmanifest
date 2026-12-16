@@ -20,13 +20,13 @@
   ],
   "icons": [
     {
-      "src": "planner/icon-192-orbit-v4.png",
+      "src": "planner/icon-192-2d-v1.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "planner/icon-512-orbit-v4.png",
+      "src": "planner/icon-512-2d-v1.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"

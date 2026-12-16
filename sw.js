@@ -1,4 +1,4 @@
-const CACHE_NAME = "personal-os-shell-planner-20261216-v24";
+const CACHE_NAME = "personal-os-shell-planner-20261216-v24-icon2d1";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -12,11 +12,11 @@ const APP_SHELL = [
   "./src/goals.js",
   "./src/calendar-view.js",
   "./planner/cloud-bridge.mjs",
-  "./planner/icon-192-orbit-v4.png",
-  "./planner/icon-512-orbit-v4.png",
-  "./planner/apple-touch-orbit-v4.png",
+  "./planner/icon-192-2d-v1.png",
+  "./planner/icon-512-2d-v1.png",
+  "./planner/apple-touch-2d-v1.png",
   "./planner/brand-orbit-v4-240.png",
-  "./planner/favicon-orbit-v4.png",
+  "./planner/favicon-2d-v1.png",
   "./planner/manifest.webmanifest",
   "./planner/task-editor-core.mjs",
   "./planner/follow-up-core.mjs",
