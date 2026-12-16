@@ -1,4 +1,4 @@
-const CACHE_NAME = "personal-os-shell-planner-20261216-instant-shell-v1";
+const CACHE_NAME = "personal-os-shell-planner-20261216-weather-v1";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -20,13 +20,13 @@ const APP_SHELL = [
   "./planner/manifest.webmanifest",
   "./planner/task-editor-core.mjs",
   "./planner/follow-up-core.mjs",
-  "./planner/planner-assets/static/css/529ccabe7661ae70.css",
-  "./planner/planner-assets/static/chunks/webpack-707e7814a00cf125.js",
-  "./planner/planner-assets/static/chunks/4783e1a2-00298594ee0860ae.js",
-  "./planner/planner-assets/static/chunks/264-5d0012d6ad5625c1.js",
-  "./planner/planner-assets/static/chunks/main-app-d930b8106ff4943e.js",
-  "./planner/planner-assets/static/chunks/app/layout-2229c67c636a38d9.js",
-  "./planner/planner-assets/static/chunks/app/page-cfe1e37056dcf03b.js",
+  "./planner/planner-assets/static/css/6f682197891320f6.css",
+  "./planner/planner-assets/static/chunks/webpack-2f7276e52d2e3215.js",
+  "./planner/planner-assets/static/chunks/4bd1b696-92152b0f5947070d.js",
+  "./planner/planner-assets/static/chunks/794-3bebb44fc87ca728.js",
+  "./planner/planner-assets/static/chunks/main-app-5fc36cba9407bd04.js",
+  "./planner/planner-assets/static/chunks/app/layout-45e0933cc559e74c.js",
+  "./planner/planner-assets/static/chunks/app/page-d0eb951a37ab821b.js",
   "./planner/planner-assets/static/chunks/polyfills-42372ed130431b0a.js",
 ];
 

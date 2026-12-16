@@ -1,5 +1,6 @@
 'use client';
 import {useEffect,useMemo,useRef,useState} from 'react';
+import WeatherCard from './WeatherCard';
 import {TASK_TITLE_LIMIT,normalizeTitle,titleLength,splitTitleOverflow,taskChanges,canSaveTitle} from '../public/task-editor-core.mjs';
 
 import {snapshotPrevious,validFollowUpDate,type Previous} from '../public/follow-up-core.mjs';
@@ -42,7 +43,6 @@ const ROOT='/personal-todo-list/planner/';
 const shanghaiDay=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'});
 const todayISO=()=>shanghaiDay.format(new Date());
 const TASK_PAGE_SIZE=40;
-const DAY_PAGE_SIZE=24;
 const nav:{id:View,label:string,icon:IconName}[]=[{id:'calendar',label:'日历',icon:'calendar'},{id:'tasks',label:'任务',icon:'today'},{id:'goals',label:'长期目标',icon:'plans'}];
 const pad=(i:number)=>String(i).padStart(2,'0');
 const ymd=(d:Date)=>[d.getUTCFullYear(),pad(d.getUTCMonth()+1),pad(d.getUTCDate())].join('-');
@@ -60,7 +60,7 @@ export default function Page(){
  const [status,setStatus]=useState<'checking'|'login'|'ready'|'error'>('checking'),[refreshTick,setRefreshTick]=useState(0),[taskState,setTaskState]=useState(''),[calState,setCalState]=useState(''),[goalState,setGoalState]=useState(''),[busy,setBusy]=useState(false),[fault,setFault]=useState(''),[discard,setDiscard]=useState(false),[composing,setComposing]=useState(false);
  const [mounted,setMounted]=useState(false);
  const [visibleTaskCount,setVisibleTaskCount]=useState(TASK_PAGE_SIZE);
- const [dayLimit,setDayLimit]=useState(DAY_PAGE_SIZE),[taskReadTick,setTaskReadTick]=useState(0),[goalReadTick,setGoalReadTick]=useState(0);
+ const [taskReadTick,setTaskReadTick]=useState(0),[goalReadTick,setGoalReadTick]=useState(0);
  const [justDone,setJustDone]=useState<Task|null>(null);
  const [pendingToggle,setPendingToggle]=useState<{id:string,done:boolean}|null>(null);
  const [newSave,setNewSave]=useState<{draft:Task,status:'sending'|'retry',error?:string}|null>(null);
@@ -159,7 +159,6 @@ export default function Page(){
   return()=>{valid=false};
  },[]);
  const range=from+'/'+to;
- const dateTasks=tasksByCalendarDay.get(day)||[];
  const calendarUnloaded=calendarView.key!==range;
  const canSeeLayout=mounted&&(status==='checking'||status==='ready');
  const dateEvents=useMemo(()=>calendarView.key===range?[...(eventsByCalendarDay.get(day)||[])].sort((a,b)=>a.time.localeCompare(b.time)):[],[calendarView.key,range,day,eventsByCalendarDay]);
@@ -291,7 +290,7 @@ export default function Page(){
    },false);
   }
  }
- function selectDate(d:string){if(day!==d)setDayLimit(DAY_PAGE_SIZE);setDay(d);setMonth(d.slice(0,7))}
+ function selectDate(d:string){setDay(d);setMonth(d.slice(0,7))}
  function move(n:number){if(span==='week'){selectDate(plus(day,n*7));return}const d=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5))-1+n,1));selectDate(ymd(d))}
  function taskRow(t:Task){const pending=pendingToggle?.id===t.id?pendingToggle:null;const visibleDone=pending?.done??Boolean(t.done);return <div className="task new-task" key={t.id}><button disabled={busy||!!pending} className={'task-check '+(visibleDone?'checked':'')+(pending?' pending-check':'')} aria-label={(t.done?'恢复：':'完成：')+t.title} aria-busy={!!pending} onClick={()=>toggle(t,'done')}>{visibleDone&&<Icon name="check" size={14}/>}</button><button className="task-link" disabled={editSave?.draft.id===t.id} onClick={()=>setTask(editTask(t))}><strong>{t.title}</strong>{editSave?.draft.id===t.id&&<small className="follow-up-tag">{editSave.status==='sending'?'正在保存修改…':'修改待确认'}</small>}{pending&&<small role="status" className="follow-up-tag">{pending.done?'正在确认完成…':'正在恢复待办…'}</small>}{t.followUpOf&&<small className="follow-up-tag">跟进待办</small>}{t.note&&<span>{t.note}</span>}</button><button className={'icon-button star '+(t.star?'starred':'')} aria-label={(t.star?'取消星标：':'加星标：')+t.title} aria-pressed={!!t.star} onClick={()=>toggle(t,'star')}><Icon name="star" size={20}/></button></div>}
  return <div className="shell"><aside className="rail">
@@ -309,7 +308,7 @@ export default function Page(){
     <div className="calendar-grid weekday" aria-hidden="true">{['一','二','三','四','五','六','日'].map(d=><span key={d}>周{d}</span>)}</div>
     <div className="calendar-grid dates entry-placeholders" aria-hidden="true">{Array.from({length:35},(_,i)=><span key={i}/>)}</div>
    </section>
-   <section className="day-panel" aria-label="当天安排准备中"><div className="day-panel-head"><span className="cal-kicker">当天安排</span><h2>任务与日程</h2></div><div className="day-body"><p role="status">正在打开工作台…</p><div className="entry-lines" aria-hidden="true"><span/><span/><span/></div></div></section>
+
   </div>}
   {(status==='login'||status==='error')&&<section className="auth-card"><h2>{status==='error'?'暂未连接到工作台':'登录后查看你的日历和任务'}</h2><p>{fault||(status==='login'?'请使用原有的 Google 账号。':'先检查网络，再试一次。')}</p>{status==='login'?<button className="primary" onClick={reconnect}>使用原有 Google 登录</button>:<button className="primary" onClick={()=>window.location.reload()}>重试连接</button>}</section>}
   {status==='ready'&&<div className="sync-strip" role="status"><span>{taskState}</span>{view==='calendar'&&<span>{calState}</span>}<button className="textbtn" disabled={busy} onClick={requestRefresh}>刷新</button></div>}
@@ -323,12 +322,11 @@ export default function Page(){
     <div className="calendar-grid weekday">{['一','二','三','四','五','六','日'].map(d=><span key={d}>周{d}</span>)}</div>
     <div className={'calendar-grid dates '+(span==='week'?'week-only':'')}>{dates.map(({date:d,label})=>{const e=calendarView.key===range?eventsByCalendarDay.get(d)||[]:[],t=tasksByCalendarDay.get(d)||[];return <button key={d} aria-label={label+(calendarUnloaded||!hasTasks.current?'':', '+e.length+' 个日程，'+t.length+' 个任务')} aria-pressed={day===d} onClick={()=>selectDate(d)} className={(d.slice(0,7)===month?'':'outside ')+(d===today?'anchor':'')}><span className="date-number">{Number(d.slice(-2))}</span><span className="date-tags">{e.length>0&&<i className="e-dot" title="有日程"/>}{t.length>0&&<i className="t-dot" title="有任务"/>}</span></button>})}</div>
     <div className="legend"><span><i className="e-dot"/>日历日程</span><span><i className="t-dot"/>到期任务</span><button className="textbtn" onClick={()=>selectDate(today)}>回到今天</button></div>
+    <details className="calendar-events"><summary>{mounted?fmt(day):'所选日期'}的日程{!calendarUnloaded?' · '+dateEvents.length+' 项':''}</summary>
+      <div className="calendar-events-list">{dateEvents.length?dateEvents.map(e=><button className="day-event" key={e.id} onClick={()=>setEvent(e)}><time>{e.time}{e.length?'–'+e.length:''}</time><strong>{e.title}</strong><span className="origin">Google 日历</span></button>):<p className="no-line">{calendarUnloaded?(calState.includes('未能')?'暂未读到日程。':'正在同步日程…'):'没有日程。'}</p>}</div>
+    </details>
    </section>
-   <section className="day-panel"><div className="day-panel-head"><span className="cal-kicker">当天安排</span><h2>{fmt(day)}</h2><p>{calendarUnloaded?'日程待同步':dateEvents.length+' 个日程'} · {hasTasks.current?dateTasks.length+' 个待办':'任务待同步'}</p></div>
-    <div className="day-body"><h3><i className="e-dot"/>日程</h3>{dateEvents.length?dateEvents.map(e=><button className="day-event" key={e.id} onClick={()=>setEvent(e)}><time>{e.time}{e.length?'–'+e.length:''}</time><strong>{e.title}</strong><span className="origin">Google 日历</span></button>):<p className="no-line">{calendarUnloaded?(calState.includes('未能')?'暂未读到日程。':'正在同步日程…'):'没有日程。'}</p>}
-    <h3><i className="t-dot"/>到期任务</h3>{dateTasks.length?dateTasks.slice(0,dayLimit).map(t=>taskRow(t)):<p className="no-line">{!hasTasks.current?(taskState.includes('未能')?'暂未读到任务。':'正在同步任务…'):'没有到期任务。'}</p>}{dateTasks.length>dayLimit&&<button className="textbtn" onClick={()=>setDayLimit(n=>n+DAY_PAGE_SIZE)}>显示更多当天任务（剩余 {dateTasks.length-dayLimit} 条）</button>}
-    <button className="subtle" disabled={status!=='ready'} onClick={()=>setTask(blankTask(day))}><Icon name="plus" size={17}/> 给这天加任务</button></div>
-   </section>
+   <WeatherCard/>
   </div>}
   {canSeeLayout&&view==='tasks'&&<div className="task-area">
    <div className="task-filters" aria-label="任务筛选">{([['month','接下来 30 天'],['week','接下来 7 天'],['star','星标'],['unscheduled','未定日期'],['done','已完成']] as const).map(([k,l])=><button key={k} aria-pressed={filter===k} onClick={()=>{if(filter!==k){setVisibleTaskCount(TASK_PAGE_SIZE);setFilter(k)}}}>{l}</button>)}</div>

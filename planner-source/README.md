@@ -29,3 +29,6 @@ After the browser initializes, show the usable date grid and navigation while re
 ### Installed launch: paint the public shell first
 
 For the exact, query-free Planner install URL, a controlling service worker returns only the previously loaded static HTML and revalidates it in the background. The first visit and visits without a warm shell still fetch the document. Other paths, OAuth callbacks, manual new-data refresh, cloud read/write requests, and account verification keep their existing behavior. Never store task/calendar payloads in the service worker. This improves time to the usable date grid, not the latency of fetching or confirming private data from Google.
+
+### Calendar weather
+The calendar shows a compact weather card instead of the duplicate dated task list. Date markers stay visible, calendar events can be expanded inside the calendar, and task management remains on the Tasks page. The weather card asynchronously calls Open-Meteo, with no task data, credentials or referrer. Manual city search is available worldwide; common cities can be selected even if search fails. Manual place is stored locally. The device requests location only after the user presses 我的定位, uses weather coordinates rounded to 0.1 degrees and never persists those coordinates. Failures or timeouts do not block the calendar.
