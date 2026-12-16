@@ -116,3 +116,24 @@ dialog{width:min(440px,calc(100% - 28px));border:1px solid #d8e1f0;border-radius
 .live-heading .header-logo{animation:none;transform:none}
 .dates button.anchor[aria-pressed=true] .date-number{color:#fff5db}
 .day-panel-head{background:#f5ecd6;border-bottom-color:var(--line)}
+
+/* Optional day detail lives inside the calendar; weather needs no account data. */
+.calendar-events{margin:0 15px 13px;border-top:1px solid var(--line);font-size:13px}
+.calendar-events summary{cursor:pointer;padding:10px 2px;color:#615540}
+.calendar-events-list{display:grid;gap:5px;padding:0 0 4px}
+.weather-card{min-width:0;border:1px solid var(--line);background:var(--white);border-radius:17px;padding:13px 16px;color:#473b29}
+.weather-top,.weather-main,.weather-credit{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.weather-top select{border:1px solid var(--line);border-radius:8px;color:inherit;background:#faf4e4;padding:5px 8px;font:inherit;font-size:16px}
+.weather-main{justify-content:flex-start;min-height:51px;font-size:14px}
+.weather-main strong{font-size:29px;font-variant-numeric:tabular-nums}
+.weather-main small{display:block;margin-top:2px;font-size:11px}
+.weather-credit{font-size:11px;padding:0;margin:0;line-height:1.3}
+.weather-credit a{color:#625741}
+.weather-place{min-width:0;overflow-wrap:anywhere;text-align:right}
+.weather-credit button,.weather-place{min-height:36px}
+.weather-picker{margin-top:10px;padding-top:10px;border-top:1px solid var(--line);font-size:13px}
+.weather-picker form{display:flex;gap:6px}
+.weather-picker input{min-width:0;flex:1;border:1px solid var(--line);border-radius:8px;padding:7px;background:#fffaf0;color:inherit;font-size:16px}
+.weather-picker ul{list-style:none;padding:0;margin:8px 0;display:flex;gap:6px;flex-wrap:wrap}
+.weather-picker .subtle{min-height:36px;text-align:left;overflow-wrap:anywhere}
+.weather-picker small{color:#625741}
