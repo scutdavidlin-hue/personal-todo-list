@@ -6,12 +6,17 @@ const read=name=>readFileSync(new URL(name,import.meta.url),'utf8');
 test('weather replaces the duplicate day panel without removing calendar or task interactions',()=>{
  const page=read('./app/page.tsx');
  assert.match(page,/<WeatherCard\/>/);
- assert.match(page,/<details className="calendar-events">/);
+ assert.doesNotMatch(page,/className="calendar-events-trigger"|回到今天/);
+ assert.match(page,/onClick=\{\(\)=>openTasksDate\(d\)\}/);
+ assert.match(page,/hidden=\{view!=='calendar'\}/);
+ const css=read('./app/style.css');
+ assert.match(css,/overscroll-behavior-y:none/);
  assert.match(page,/aria-label="按日期排列的任务"/);
  assert.doesNotMatch(page,/当天安排|显示更多当天任务/);
 });
 test('weather can be manually chosen and GPS remains click-only and nonpersistent',()=>{
  const card=read('./app/WeatherCard.tsx');
+ assert.match(card,/className="weather-dialog"/);
  assert.match(card,/onClick=\{locate\}/);
  assert.equal(card.match(/geolocation\.getCurrentPosition/g)?.length,1);
  assert.match(card,/Math\.round\(position\.latitude\*10\)\/10/);
