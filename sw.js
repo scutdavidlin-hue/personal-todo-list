@@ -1,4 +1,4 @@
-const CACHE_NAME = "personal-os-shell-planner-20261216-open-v25";
+const CACHE_NAME = "personal-os-shell-planner-20261216-instant-shell-v1";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -58,6 +58,16 @@ self.addEventListener("fetch", (event) => {
   if (request.mode === "navigate") {
     if (["code", "access_token", "refresh_token", "error"].some(key => url.searchParams.has(key))) return;
     const fallback = url.pathname.includes("/planner/") ? "./planner/" : "./index.html";
+    // Only the public, query-free launch document may paint from disk.
+    // Auth callbacks, API calls, task/calendar data and their caches are unchanged.
+    const canonical = new URL("./planner/", self.registration.scope);
+    if (url.href === canonical.href) {
+      const stored = caches.open(CACHE_NAME).then(cache => cache.match(request)).catch(() => undefined);
+      const update = stored.then(() => networkFirst(request, "./planner/"));
+      event.waitUntil(update.then(() => undefined, () => undefined));
+      event.respondWith(stored.then(hit => hit || update));
+      return;
+    }
     event.respondWith(networkFirst(request, fallback));
     return;
   }

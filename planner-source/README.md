@@ -25,3 +25,7 @@ Following a verified title/note edit, paint the returned fields without list or 
 ## Opening Personal OS (v25)
 
 After the browser initializes, show the usable date grid and navigation while reads are pending, not an empty data result. A returning session whose saved token is not near expiry starts the existing read-only Tasks and Calendar requests alongside account verification. These early results are only consumed after the existing account check succeeds and the account and token still match; otherwise discard them and use the normal read path. No private task/calendar cache, added permission, API schema change or login bypass. Expiring sessions use the original auth-first flow. Task scheduling metadata loads independently.
+
+### Installed launch: paint the public shell first
+
+For the exact, query-free Planner install URL, a controlling service worker returns only the previously loaded static HTML and revalidates it in the background. The first visit and visits without a warm shell still fetch the document. Other paths, OAuth callbacks, manual new-data refresh, cloud read/write requests, and account verification keep their existing behavior. Never store task/calendar payloads in the service worker. This improves time to the usable date grid, not the latency of fetching or confirming private data from Google.
