@@ -80,6 +80,7 @@ export default function Page(){
    window.history.replaceState(window.history.state,'',url.pathname+url.search);
   }
  },[]);
+ const [agendaOpen,setAgendaOpen]=useState(false);
  const textEditorOpen=!!(task||goal?.id);
  const titleRef=useRef<HTMLTextAreaElement>(null),dlg=useRef<HTMLDialogElement>(null),bridge=useRef<Bridge|null>(null),goalRead=useRef({at:0,refresh:-1,write:-1}),reconcile=useRef<ReturnType<typeof setTimeout>|null>(null),operation=useRef(false),reading=useRef(false),hasTasks=useRef(false),ticket=useRef(0),calendarCache=useRef(new Map<string,CalendarCache>()),lastAutoRefresh=useRef(0);
  function requestRefresh(){if(!operation.current){if(reconcile.current){clearTimeout(reconcile.current);reconcile.current=null}setRefreshTick(n=>n+1)}}
@@ -114,7 +115,7 @@ export default function Page(){
   return()=>{valid=false};
  },[status,view,refreshTick,goalReadTick]);
  useEffect(()=>{if(!toast)return;const tm=setTimeout(()=>setToast(''),2300);return()=>clearTimeout(tm)},[toast]);
- useEffect(()=>{const d=dlg.current;if(!d)return;const open=Boolean(task||goal||event);if(open&&!d.open)d.showModal();else if(!open&&d.open)d.close()},[task,goal,event]);
+ useEffect(()=>{const d=dlg.current;if(!d)return;const open=Boolean(task||goal||event||agendaOpen);if(open&&!d.open)d.showModal();else if(!open&&d.open)d.close()},[task,goal,event,agendaOpen]);
  useEffect(()=>{
   const d=dlg.current,vv=window.visualViewport;if(!textEditorOpen||!d||!vv)return;
   const size=()=>{d.style.setProperty('--task-vv-height',vv.height+'px');d.style.setProperty('--task-vv-top',vv.offsetTop+'px');};
@@ -189,11 +190,11 @@ export default function Page(){
  const groups=Array.from(taskGroups.keys());
  const titles={calendar:'把日子排清楚。',tasks:'任务清单',goals:'想长期做的事。'};
  const desc={calendar:'同一张日历，看清日程和到期任务。',tasks:'照着日期往下看，知道这周和接下来一个月要做什么。',goals:'像备忘录一样记下方向；想清楚了，再把下一步变成待办。'};
- function close(){setTask(null);setGoal(null);setEvent(null);setFault('');setDiscard(false);setComposing(false)}
+ function close(){setTask(null);setGoal(null);setEvent(null);setAgendaOpen(false);setFault('');setDiscard(false);setComposing(false)}
  function requestClose(){if(operation.current)return;if((goal?.id&&(goal.note??'')!==(goal.originalNote??''))||task&&(task.id?Object.keys(taskChanges(task)).length>0:!!(task.title.trim()||task.note.trim()||(task.previous&&task.date)))){setDiscard(true);return}close()}
  function moveOverflow(){if(!task)return;const {head,tail}=splitTitleOverflow(task.title);if(!tail)return;setTask({...task,title:head,note:task.note?task.note+'\n\n'+tail:tail});setFault('');setToast('多出的文字已移到备注，保存前可以再检查。')}
 
- function switchView(v:View){if(view===v)return;if(task||goal||event)close();setView(v);if(window.scrollY!==0)window.scrollTo({top:0,behavior:'instant'})}
+ function switchView(v:View){if(view===v)return;if(task||goal||event||agendaOpen)close();setView(v);if(window.scrollY!==0)window.scrollTo({top:0,behavior:'instant'})}
  async function operate(action:(c:Bridge)=>Promise<string>,closeAfter=true,onFailure?:(message:string)=>void,readAfter:'task'|'goal'|'local'='task'){
   const c=bridge.current;if(!c||operation.current||status!=='ready')return;
   operation.current=true;setBusy(true);setFault('');
@@ -293,7 +294,7 @@ export default function Page(){
  function selectDate(d:string){setDay(d);setMonth(d.slice(0,7))}
  function move(n:number){if(span==='week'){selectDate(plus(day,n*7));return}const d=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5))-1+n,1));selectDate(ymd(d))}
  function taskRow(t:Task){const pending=pendingToggle?.id===t.id?pendingToggle:null;const visibleDone=pending?.done??Boolean(t.done);return <div className="task new-task" key={t.id}><button disabled={busy||!!pending} className={'task-check '+(visibleDone?'checked':'')+(pending?' pending-check':'')} aria-label={(t.done?'恢复：':'完成：')+t.title} aria-busy={!!pending} onClick={()=>toggle(t,'done')}>{visibleDone&&<Icon name="check" size={14}/>}</button><button className="task-link" disabled={editSave?.draft.id===t.id} onClick={()=>setTask(editTask(t))}><strong>{t.title}</strong>{editSave?.draft.id===t.id&&<small className="follow-up-tag">{editSave.status==='sending'?'正在保存修改…':'修改待确认'}</small>}{pending&&<small role="status" className="follow-up-tag">{pending.done?'正在确认完成…':'正在恢复待办…'}</small>}{t.followUpOf&&<small className="follow-up-tag">跟进待办</small>}{t.note&&<span>{t.note}</span>}</button><button className={'icon-button star '+(t.star?'starred':'')} aria-label={(t.star?'取消星标：':'加星标：')+t.title} aria-pressed={!!t.star} onClick={()=>toggle(t,'star')}><Icon name="star" size={20}/></button></div>}
- return <div className="shell"><aside className="rail">
+ return <div className={'shell view-'+view}><aside className="rail">
   <div className="brand"><div className="mark live-mark"><img src={ROOT+'paper-motif-v1.png'} alt="" width={44} height={44}/></div><div><strong>Personal OS</strong><small>个人规划工作台</small></div></div>
   <div className="nav-label">规划空间</div><nav aria-label="主导航">{nav.map(s=><button key={s.id} className={view===s.id?'selected':''} onClick={()=>switchView(s.id)} aria-current={view===s.id?'page':undefined}><Icon name={s.icon}/><span>{s.label}</span></button>)}</nav>
   <button className="rail-add" disabled={status!=='ready'} onClick={()=>setTask(blankTask(view==='calendar'?day:''))}><Icon name="plus" size={19}/> 记一件事 <kbd>⌘ K</kbd></button>
@@ -316,15 +317,13 @@ export default function Page(){
   {editSave&&<div className="follow-up-nudge write-feedback" role={editSave.status==='sending'?'status':'alert'}><div><strong>{editSave.status==='sending'?'正在保存任务修改…':editSave.error}</strong><span>{editSave.draft.title}</span></div>{editSave.status==='retry'&&<button className="subtle" disabled={busy||status!=='ready'} onClick={()=>saveExistingEdit(editSave.draft)}>重试原修改</button>}</div>}
   {followUpSave&&<div className="follow-up-nudge write-feedback" role={followUpSave.status==='sending'?'status':'alert'}><div><strong>{followUpSave.status==='sending'?'正在保存跟进待办…':'保存结果尚未确认'}</strong><span>{followUpSave.status==='sending'?'可以继续查看页面，确认后会提示。':followUpSave.error+'。本页保留了原内容，请勿重新新建。'}</span></div>{followUpSave.status==='retry'&&<button className="subtle" disabled={busy||status!=='ready'} onClick={()=>saveFollowUp(followUpSave.draft)}>重试这条跟进</button>}</div>}
   {status==='ready'&&justDone&&(view==='calendar'||view==='tasks')&&<div className="follow-up-nudge" role="status"><div><strong>已完成</strong><span>{justDone.title}</span></div><button className="subtle" onClick={()=>nextTask(tasks.find(t=>t.id===justDone.id&&t.done)||justDone)}>安排下一步</button><button className="icon-button" aria-label="关闭完成提示" onClick={()=>setJustDone(null)}><Icon name="close" size={18}/></button></div>}
-  {canSeeLayout&&view==='calendar'&&<div className="calendar-layout">
+  {canSeeLayout&&<div className="calendar-layout" hidden={view!=='calendar'}>
    <section className="calendar-card" aria-label="日历">
     <div className="calendar-toolbar"><div><span className="cal-kicker">规划视图</span><h2>{monthLabel(month)}</h2></div><div className="calendar-controls"><div className="segments" aria-label="日历视图"><button aria-pressed={span==='month'} onClick={()=>setSpan('month')}>月</button><button aria-pressed={span==='week'} onClick={()=>setSpan('week')}>周</button></div><button className="icon-button prev" aria-label="上一段" onClick={()=>move(-1)}><Icon name="chevron" size={19}/></button><button className="icon-button" aria-label="下一段" onClick={()=>move(1)}><Icon name="chevron" size={19}/></button></div></div>
     <div className="calendar-grid weekday">{['一','二','三','四','五','六','日'].map(d=><span key={d}>周{d}</span>)}</div>
     <div className={'calendar-grid dates '+(span==='week'?'week-only':'')}>{dates.map(({date:d,label})=>{const e=calendarView.key===range?eventsByCalendarDay.get(d)||[]:[],t=tasksByCalendarDay.get(d)||[];return <button key={d} aria-label={label+(calendarUnloaded||!hasTasks.current?'':', '+e.length+' 个日程，'+t.length+' 个任务')} aria-pressed={day===d} onClick={()=>selectDate(d)} className={(d.slice(0,7)===month?'':'outside ')+(d===today?'anchor':'')}><span className="date-number">{Number(d.slice(-2))}</span><span className="date-tags">{e.length>0&&<i className="e-dot" title="有日程"/>}{t.length>0&&<i className="t-dot" title="有任务"/>}</span></button>})}</div>
     <div className="legend"><span><i className="e-dot"/>日历日程</span><span><i className="t-dot"/>到期任务</span><button className="textbtn" onClick={()=>selectDate(today)}>回到今天</button></div>
-    <details className="calendar-events"><summary>{mounted?fmt(day):'所选日期'}的日程{!calendarUnloaded?' · '+dateEvents.length+' 项':''}</summary>
-      <div className="calendar-events-list">{dateEvents.length?dateEvents.map(e=><button className="day-event" key={e.id} onClick={()=>setEvent(e)}><time>{e.time}{e.length?'–'+e.length:''}</time><strong>{e.title}</strong><span className="origin">Google 日历</span></button>):<p className="no-line">{calendarUnloaded?(calState.includes('未能')?'暂未读到日程。':'正在同步日程…'):'没有日程。'}</p>}</div>
-    </details>
+    <button type="button" className="calendar-events-trigger" aria-haspopup="dialog" onClick={()=>setAgendaOpen(true)}><span>{mounted?fmt(day):'所选日期'}的日程{!calendarUnloaded?' · '+dateEvents.length+' 项':''}</span><Icon name="chevron" size={16}/></button>
    </section>
    <WeatherCard/>
   </div>}
@@ -350,7 +349,8 @@ export default function Page(){
  {fault&&<p className="form-fault"  role="alert">{fault}</p>}
  <div className="task-editor-actions">{discard?<div className="discard-box" role="alert"><strong>改动还没保存。</strong><div><button type="button" className="subtle" onClick={()=>setDiscard(false)}>继续编辑</button><button type="button" className="subtle" onClick={close}>放弃改动</button></div></div>:<button className="primary wide" disabled={busy||composing||!canSaveTitle(task)} type="submit">{busy?'正在保存…':draftingFollowUp?'保存跟进待办':'保存任务'}</button>}</div></form>:
  goal?<form className={goal.id?"task-editor-form":undefined} onSubmit={saveGoal}><span className="eyebrow">LONG-TERM NOTES</span><h2 id="dialog-title">{goal.id?'编辑目标':'写个长期目标'}</h2><div className="form-fields"><label>目标名称<input required value={goal.title} onChange={e=>setGoal({...goal,title:e.target.value})} maxLength={100} readOnly={busy}/></label>{goal.id&&<label>目标正文<textarea id="goal-body" rows={5} value={goal.note??''} readOnly={busy} onChange={e=>setGoal({...goal,note:e.target.value})} placeholder="可以分行记下具体内容。"/></label>}<label>大致时间<select disabled={busy} value={goal.scope} onChange={e=>setGoal({...goal,scope:e.target.value})}><option value="short">短期</option><option value="medium">中期</option><option value="long">长期</option></select></label><label>想做的下一步（可留空）<input value={goal.next} onChange={e=>setGoal({...goal,next:e.target.value})} maxLength={120} readOnly={busy}/></label></div>{fault&&<p className="form-fault" role="alert">{fault}</p>}<div className={goal.id?"task-editor-actions":undefined}>{discard?<div className="discard-box" role="alert"><strong>正文改动还没保存。</strong><div><button type="button" className="subtle" onClick={()=>setDiscard(false)}>继续编辑</button><button type="button" className="subtle" onClick={close}>放弃改动</button></div></div>:<button type="submit" className="primary wide" disabled={busy}>{busy?'正在保存…':'保存目标'}</button>}</div></form>:
- event?<><span className="eyebrow">Google 日历 · 只读示例</span><h2 id="dialog-title">{event.title}</h2><p>{fmt(day)}，{event.time}{event.length?'–'+event.length:''}</p><p>这条日程来自 Google Calendar，不需要另建待办。</p><button className="subtle" onClick={close}>知道了</button></>:
+ event?<><span className="eyebrow">Google 日历 · 只读示例</span><h2 id="dialog-title">{event.title}</h2><p>{fmt(day)}，{event.time}{event.length?'–'+event.length:''}</p><p>这条日程来自 Google Calendar，不需要另建待办。</p><button className="subtle" onClick={agendaOpen?()=>setEvent(null):close}>{agendaOpen?'返回日程':'知道了'}</button></>:
+ agendaOpen?<><h2 id="dialog-title">{fmt(day)}的日程</h2><div className="calendar-events-list">{dateEvents.length?dateEvents.map(e=><button className="day-event" key={e.id} onClick={()=>setEvent(e)}><time>{e.time}{e.length?'–'+e.length:''}</time><strong>{e.title}</strong><span className="origin">Google 日历</span></button>):<p className="no-line">{calendarUnloaded?(calState.includes('未能')?'暂未读到日程。':'正在同步日程…'):'没有日程。'}</p>}</div></>:
  null}
  </div></dialog>{toast&&<div className="toast" role="status"><Icon name="check" size={18}/>{toast}</div>}</div>
 }

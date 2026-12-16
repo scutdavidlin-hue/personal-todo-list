@@ -32,3 +32,6 @@ For the exact, query-free Planner install URL, a controlling service worker retu
 
 ### Calendar weather
 The calendar shows a compact weather card instead of the duplicate dated task list. Date markers stay visible, calendar events can be expanded inside the calendar, and task management remains on the Tasks page. The weather card asynchronously calls Open-Meteo, with no task data, credentials or referrer. Manual city search is available worldwide; common cities can be selected even if search fails. Manual place is stored locally. The device requests location only after the user presses 我的定位, uses weather coordinates rounded to 0.1 degrees and never persists those coordinates. Failures or timeouts do not block the calendar.
+
+### One-screen calendar
+On phones the calendar uses a compact date grid and weather summary, leaving room for the fixed bottom navigation. Agenda details and the city chooser open dialogs instead of enlarging the page. Normal-size overviews need no vertical scrolling; short or enlarged layouts still allow content to be reached rather than clipped. Moving between Calendar and Tasks preserves the current weather in the open app, including a user-triggered position; reopening the app keeps only the last manually selected city. Private appointment and task storage are unchanged.

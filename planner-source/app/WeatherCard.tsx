@@ -30,6 +30,8 @@ export default function WeatherCard(){
  const [attempt,retry]=useState(0),[choose,setChoose]=useState(false);
  const [query,setQuery]=useState(''),[results,setResults]=useState<Place[]>([]),[notice,setNotice]=useState('');
  const [locating,setLocating]=useState(false);
+ const pickerRef=useRef<HTMLDialogElement>(null);
+ useEffect(()=>{const d=pickerRef.current;if(!d)return;if(choose&&!d.open)d.showModal();else if(!choose&&d.open)d.close()},[choose]);
  const searchController=useRef<AbortController|null>(null),locationRequest=useRef(0);
  useEffect(()=>{
   let selected=presets[0];
@@ -88,13 +90,13 @@ export default function WeatherCard(){
   finally{window.clearTimeout(timer)}
  }
  return <section className="weather-card" aria-label="今日天气">
-  <div className="weather-top"><span className="cal-kicker">今日天气</span><button className="textbtn weather-place" type="button" aria-expanded={choose} onClick={()=>setChoose(v=>!v)}>{place?.label??'选城市'} ▾</button></div>
+  <div className="weather-top"><span className="weather-label"><span className="cal-kicker">今日天气</span><a className="weather-attribution" href="https://open-meteo.com/" target="_blank" rel="noreferrer" aria-label="天气来源：Open-Meteo">Open-Meteo</a></span><button className="textbtn weather-place" type="button" aria-haspopup="dialog" aria-expanded={choose} onClick={()=>setChoose(true)}>{place?.label??'选城市'} ▾</button></div>
   <div className="weather-main" role="status">{weather?<><strong>{Math.round(weather.now)}°C</strong><span>{condition(weather.code)}<small>今日 {Math.round(weather.low)}° / {Math.round(weather.high)}°</small></span></>:<span>{error?'天气暂不可用':'正在获取天气…'}</span>}</div>
-  <div className="weather-credit"><a href="https://open-meteo.com/" target="_blank" rel="noreferrer">天气来源：Open-Meteo</a><button className="textbtn" type="button" disabled={locating} onClick={locate}>{locating?'正在定位…':'我的定位'}</button>{error&&<button className="textbtn" type="button" onClick={()=>{setError(false);retry(n=>n+1)}}>重试</button>}</div>
-  {choose&&<div className="weather-picker"><form onSubmit={e=>{e.preventDefault();void search()}}><input aria-label="搜索天气城市" placeholder="如上海、巴黎、Tokyo" value={query} onChange={e=>setQuery(e.target.value)} maxLength={70}/><button className="subtle" type="submit">搜索</button></form>
+  <div className="weather-credit"><button className="textbtn" type="button" disabled={locating} onClick={locate}>{locating?'正在定位…':'我的定位'}</button>{error&&<button className="textbtn" type="button" onClick={()=>{setError(false);retry(n=>n+1)}}>重试</button>}</div>
+  <dialog ref={pickerRef} className="weather-dialog" aria-labelledby="weather-picker-title" onClose={()=>setChoose(false)} onClick={e=>{if(e.target===e.currentTarget)setChoose(false)}}><div className="weather-picker"><div className="weather-picker-head"><h2 id="weather-picker-title">选择天气城市</h2><button type="button" className="textbtn" onClick={()=>setChoose(false)}>关闭</button></div><form onSubmit={e=>{e.preventDefault();void search()}}><input aria-label="搜索天气城市" placeholder="如上海、巴黎、Tokyo" value={query} onChange={e=>setQuery(e.target.value)} maxLength={70}/><button className="subtle" type="submit">搜索</button></form>
    {notice&&<p role="status">{notice}</p>}
    <ul aria-label={results.length?'搜索结果':'常用城市'}>{(results.length?results:presets).map((p,i)=><li key={p.label+':'+i}><button className="subtle" type="button" onClick={()=>apply(p,true)}>{p.label}</button></li>)}</ul>
    <small>手选城市只保存在此设备。定位仅用于本次天气。</small>
-  </div>}
+  </div></dialog>
  </section>;
 }
