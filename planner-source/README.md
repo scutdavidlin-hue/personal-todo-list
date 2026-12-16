@@ -15,3 +15,9 @@ Isolated write audit exercised create, edit due date, completion failure/success
 
 ## Calendar and task tab switching
 Tabs render from the authenticated data already in memory. Changing tabs does not renew the Calendar request; initial load, date-range changes, explicit refresh and the existing focus/online rules still do. The task list renders the first 40 results per filter; “显示更多任务” adds 40 without a network call or changing any tasks. Switching tabs preserves the current filter and how many results have been opened.
+
+## Scoped refresh after verified writes (v24)
+
+The selected-day calendar initially renders at most 24 tasks, with an explicit button to expand the list. Its total still uses all loaded tasks. The in-page brand artwork is 240 px; installation icons are unchanged. The task editor keeps its backdrop tint without a full-screen blur.
+
+Following a verified title/note edit, paint the returned fields without list or calendar requests. On verified creation or follow-up, insert the returned task ID immediately, then refresh only tasks and their scheduling metadata after feedback has painted. A short task-only reconciliation also follows rescheduling and completion/reopen; it is coalesced across nearby writes. Preserve and restart any invalidated in-flight task read, including when a write fails. Memo edits refresh only goals. Calendar refresh still runs on an explicit refresh, a fresh date range, and the existing focus/online triggers. Google receipt validation and idempotency remain unchanged; this does not make the provider write itself faster.

@@ -98,7 +98,7 @@ export function createPlannerBridge(){
    throw new Error('跟进待办尚未核实，请刷新查看；不要重复创建。');
   }
   if(t.goal){try{await client.linkTaskContext(added.id,t.goal)}catch{return {linked:false}}}
-  return {linked:true};
+  return {linked:true,confirmedCreate:added.id};
  }
  async function goals(){
   return (await client.listGoals()).filter(g=>g.type==='LongTermItem'&&g.original_input===GOAL_MARK&&!['Archived','Dropped'].includes(g.status)).map(goalView);
