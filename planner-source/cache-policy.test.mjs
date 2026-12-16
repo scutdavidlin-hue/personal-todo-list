@@ -16,12 +16,13 @@ test('shell precaches its exported assets and serves cached fingerprinted JS wit
   match:async req=>saved.get(typeof req==='string'?req:req.url),
   put:async(req,r)=>saved.set(req.url,r)
  };
- runInNewContext(sw,{URL,self:{location:{origin:scope},addEventListener:(key,fn)=>{if(key==='fetch')handler=fn}},
+ runInNewContext(sw,{URL,self:{registration:{scope:scope+"/personal-todo-list/"},location:{origin:scope},addEventListener:(key,fn)=>{if(key==='fetch')handler=fn}},
   caches:{open:async()=>cache},
   fetch:async()=>{hits++;return new Response(String(hits))}
  });
+ const updates=[];
  const load=(path,mode='cors')=>new Promise(resolve=>handler({
-  request:{method:'GET',url:scope+path,mode},respondWith:value=>resolve(value)
+  request:{method:'GET',url:scope+path,mode},waitUntil:promise=>updates.push(promise),respondWith:value=>resolve(value)
  }));
  const asset='/personal-todo-list/planner/planner-assets/static/chunks/page-ac170386a05f6d80.js';
  assert.equal(await (await load(asset)).text(),'1');
@@ -30,5 +31,33 @@ test('shell precaches its exported assets and serves cached fingerprinted JS wit
  for(const path of ['/personal-todo-list/planner/cloud-bridge.mjs','/personal-todo-list/runtime-config.js']){
   assert.notEqual(await (await load(path)).text(),await (await load(path)).text());
  }
- assert.notEqual(await (await load('/personal-todo-list/planner/','navigate')).text(),await (await load('/personal-todo-list/planner/','navigate')).text());
+ const launch='/personal-todo-list/planner/';
+ const first=await (await load(launch,'navigate')).text();
+ await Promise.all(updates);
+ assert.equal(await (await load(launch,'navigate')).text(),first);
+ await Promise.all(updates);
+ assert.notEqual(await (await load(launch,'navigate')).text(),first);
+ const query=launch+'?login=retry';
+ assert.notEqual(await (await load(query,'navigate')).text(),await (await load(query,'navigate')).text());
+});
+
+
+test('installed planner paint does not wait for a delayed refresh; callbacks, cross-origin data and writes are untouched', async()=>{
+ const origin='https://fixture.test', scope=origin+'/personal-todo-list/';
+ let handle,released,seen=0;
+ const pending=new Promise(resolve=>{released=resolve});
+ const cache={match:async()=>new Response('static planner shell'),put:async()=>{}};
+ runInNewContext(readFileSync(new URL('../sw.js',import.meta.url),'utf8'),{
+  URL,self:{location:{origin},registration:{scope},addEventListener:(key,fn)=>{if(key==='fetch')handle=fn}},
+  caches:{open:async()=>cache},fetch:async()=>{seen++;await pending;return new Response('new static shell')}
+ });
+ let navigation,refresh;
+ handle({request:{url:scope+'planner/',method:'GET',mode:'navigate'},respondWith:p=>navigation=p,waitUntil:p=>refresh=p});
+ assert.equal(await (await navigation).text(),'static planner shell');
+ assert.equal(seen,1);
+ for (const [url,method,mode] of [[scope+'planner/?code=synthetic','GET','navigate'],['https://fixture-api.test/calendar','GET','cors'],[scope+'planner/','POST','cors']]){
+  handle({request:{url,method,mode},respondWith:()=>assert.fail('unexpected cache interception')});
+ }
+ released();
+ await refresh;
 });
