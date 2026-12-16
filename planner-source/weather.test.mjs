@@ -6,7 +6,8 @@ const read=name=>readFileSync(new URL(name,import.meta.url),'utf8');
 test('weather replaces the duplicate day panel without removing calendar or task interactions',()=>{
  const page=read('./app/page.tsx');
  assert.match(page,/<WeatherCard\/>/);
- assert.match(page,/className="calendar-events-trigger" aria-haspopup="dialog"/);
+ assert.doesNotMatch(page,/className="calendar-events-trigger"|回到今天/);
+ assert.match(page,/onClick=\{\(\)=>openTasksDate\(d\)\}/);
  assert.match(page,/hidden=\{view!=='calendar'\}/);
  const css=read('./app/style.css');
  assert.match(css,/overscroll-behavior-y:none/);

@@ -197,3 +197,16 @@ dialog{width:min(440px,calc(100% - 28px));border:1px solid #d8e1f0;border-radius
  .view-calendar .weekday{padding-block:2px}
  .view-calendar .calendar-toolbar{padding-block:2px}
 }
+
+.task-date-context{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 8px}
+.view-calendar .live-heading h1{overflow-wrap:anywhere}
+@media(max-width:680px){
+ .view-calendar .live-heading{display:flex;align-items:center;min-height:0}
+ .view-calendar .live-heading>div:first-child{min-width:0;flex:1}
+ .view-calendar .live-heading h1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .view-calendar .live-heading .calendar-day-subtitle{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px;line-height:1.2;margin:2px 0 0}
+}
+@media(max-width:680px) and (max-height:715px){
+ .view-calendar .live-heading{padding:4px 11px}
+ .view-calendar .live-heading h1{font-size:21px;margin:0}
+}

@@ -35,3 +35,6 @@ The calendar shows a compact weather card instead of the duplicate dated task li
 
 ### One-screen calendar
 On phones the calendar uses a compact date grid and weather summary, leaving room for the fixed bottom navigation. Agenda details and the city chooser open dialogs instead of enlarging the page. Normal-size overviews need no vertical scrolling; short or enlarged layouts still allow content to be reached rather than clipped. Moving between Calendar and Tasks preserves the current weather in the open app, including a user-triggered position; reopening the app keeps only the last manually selected city. Private appointment and task storage are unchanged.
+
+### Calendar date and festivals
+The header summarizes today's Gregorian and common lunar festivals in Beijing time. Lunar festivals and Qingming use the Hong Kong Observatory's published calendar tables for 2026–2030 (link in source); after that period the header still shows Gregorian holidays and the date. Explicitly named birthdays/anniversaries already in today's authenticated Google data may also appear; no extra request or storage. Selecting a calendar date opens the Tasks view filtered to that date, including dates beyond the default 30-day view. The date filter includes completed tasks and defaults new task forms to the chosen day.
