@@ -21,15 +21,41 @@ function readStars(id){
 }
 export function createPlannerBridge(){
  const client=requireConfig();
- let owner='';
+ let owner='', opening=null;
+ // Use only the already valid token for speculative reads. Never refresh or
+ // mutate a login from these requests; normal reads remain the fallback.
+ function prime(from,to){
+  if(opening)return;
+  const saved=client.session();
+  if(!saved?.user?.id||!saved.access_token||!(Number(saved.expires_at)>Date.now()/1000+90))return;
+  const read=new TaskCloudClient(window.TASK_SYNC_CONFIG);
+  read.accessToken=async()=>saved.access_token;
+  const request=read.authenticatedRequest.bind(read);
+  read.authenticatedRequest=(path,init)=>request(path,init,{retry:false});
+  opening={user:saved.user.id,token:saved.access_token,range:from+'/'+to,
+   tasks:read.getTasks().catch(()=>null), calendar:readCalendar(read,from,to).catch(()=>null)};
+ }
+ async function takeOpening(key,range){
+  const first=opening;
+  if(!first)return null;
+  const pending=first[key];
+  first[key]=null;
+  if(!first.tasks&&!first.calendar)opening=null;
+  const matches=()=>owner&&first.user===owner&&client.session()?.access_token===first.token;
+  if(!pending||!matches()||(range&&first.range!==range))return null;
+  const result=await pending;
+  return matches()?result:null;
+ }
  const login=()=>{sessionStorage.setItem(KEY,'1');client.requestGoogleLogin(location.origin+ROOT+'index.html');};
  async function session(){
   if(!client.session()?.access_token)return false;
   try {
    const u=await client.getUser();
    owner=u?.id||'';
+   if(!owner)opening=null;
    return !!owner;
   } catch(error) {
+   opening=null;
    // A rejected refresh may clear the saved session; a transient outage does not.
    if((error?.status===400||error?.status===401)&&!client.session()?.access_token)return false;
    throw error;
@@ -38,7 +64,7 @@ export function createPlannerBridge(){
  async function tasks(onCore){
   const links=client.listTaskContextLinks().catch(()=>[]);
   const schedules=client.listSchedules().catch(()=>({}));
-  const rows=await client.getTasks();
+  const rows=await takeOpening('tasks')??await client.getTasks();
   if(typeof onCore==='function')onCore(taskRows(rows,[],{}));
   return taskRows(rows,...await Promise.all([links,schedules]));
  }
@@ -57,7 +83,10 @@ export function createPlannerBridge(){
   }});
  }
  async function calendar(from,to){
-  const result=await client.listCalendarEvents({dateFrom:from,dateTo:to,limit:100});
+  return await takeOpening('calendar',from+'/'+to)??readCalendar(client,from,to);
+ }
+ async function readCalendar(source,from,to){
+  const result=await source.listCalendarEvents({dateFrom:from,dateTo:to,limit:100});
   return {items:(result.events||[]).filter(e=>e.status!=='cancelled').map(e=>{
    const days=[];
    for(let t=Date.parse(from+'T00:00:00Z'),end=Date.parse(to+'T00:00:00Z');t<=end;t+=86400000){
@@ -115,5 +144,5 @@ export function createPlannerBridge(){
   const stored=readStars(owner);
   stored[id]=on;localStorage.setItem('personal-os-planner-stars-v1:'+owner,JSON.stringify(stored));
  }
- return {session,account:()=>owner,login,tasks,calendar,saveTask,goals,saveGoal,complete:(id,on)=>on?client.completeTask(id,true,{fullResponse:true}):client.reopenTask(id,{fullResponse:true}),star};
+ return {prime,session,account:()=>owner,login,tasks,calendar,saveTask,goals,saveGoal,complete:(id,on)=>on?client.completeTask(id,true,{fullResponse:true}):client.reopenTask(id,{fullResponse:true}),star};
 }
