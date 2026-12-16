@@ -1,4 +1,4 @@
-const CACHE_NAME = "personal-os-shell-planner-20261216-calendar-date-v1";
+const CACHE_NAME = "personal-os-shell-planner-20261216-weather-fill-v1";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -20,13 +20,13 @@ const APP_SHELL = [
   "./planner/manifest.webmanifest",
   "./planner/task-editor-core.mjs",
   "./planner/follow-up-core.mjs",
-  "./planner/planner-assets/static/css/adc6b73fe355391c.css",
+  "./planner/planner-assets/static/css/f3d18a43cfc2aa79.css",
   "./planner/planner-assets/static/chunks/webpack-2f7276e52d2e3215.js",
   "./planner/planner-assets/static/chunks/4bd1b696-92152b0f5947070d.js",
   "./planner/planner-assets/static/chunks/794-3bebb44fc87ca728.js",
   "./planner/planner-assets/static/chunks/main-app-5fc36cba9407bd04.js",
   "./planner/planner-assets/static/chunks/app/layout-45e0933cc559e74c.js",
-  "./planner/planner-assets/static/chunks/app/page-39e38f623b138451.js",
+  "./planner/planner-assets/static/chunks/app/page-f64937258adc263e.js",
   "./planner/planner-assets/static/chunks/polyfills-42372ed130431b0a.js",
 ];
 

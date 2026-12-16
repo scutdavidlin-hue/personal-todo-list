@@ -26,3 +26,12 @@ test('weather can be manually chosen and GPS remains click-only and nonpersisten
  assert.match(card,/credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store'/);
  assert.match(card,/geocoding-api\.open-meteo\.com\/v1\/search/);
 });
+
+test('weather layout fills available mobile space without requiring new private data',()=>{
+ const card=read('./app/WeatherCard.tsx'), css=read('./app/style.css');
+ assert.match(card,/temperature_2m,weather_code,apparent_temperature/);
+ assert.match(card,/Number\.isFinite\(apparent\)\?apparent:null/);
+ assert.match(card,/weather\.feels\?\?weather\.now/);
+ assert.match(card,/weather-glyph/);
+ assert.match(css,/calendar-layout:not\(\[hidden\]\):not\(\.entry-preview\)\{display:flex;flex-direction:column;align-items:stretch/);
+});
