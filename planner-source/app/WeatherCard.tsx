@@ -7,7 +7,7 @@ const presets:Place[]=[
  {label:'深圳',lat:22.54,lon:114.06},{label:'杭州',lat:30.27,lon:120.16},
  {label:'福州',lat:26.08,lon:119.30},{label:'北京',lat:39.90,lon:116.41},
 ];
-type Weather={now:number,low:number,high:number,code:number};
+type Weather={now:number,low:number,high:number,code:number,feels:number|null};
 const key='personal-os-weather-city-v2';
 function coords(lat:unknown,lon:unknown){return typeof lat==='number'&&typeof lon==='number'&&Number.isFinite(lat)&&Number.isFinite(lon)&&Math.abs(lat)<=90&&Math.abs(lon)<=180}
 function condition(code:number){
@@ -18,6 +18,23 @@ function condition(code:number){
  if(code>=95)return '雷雨';
  if((code>=51&&code<=67)||(code>=80&&code<=82))return '有雨';
  return '天气状况待确认';
+}
+function WeatherGlyph({code}:{code:number}){
+ const sun=code>=0&&code<=2, fog=code===45||code===48, snow=(code>=71&&code<=77)||code===85||code===86, thunder=code>=95, rain=(code>=51&&code<=67)||(code>=80&&code<=82);
+ return <svg className="weather-glyph" aria-hidden="true" viewBox="0 0 64 64" focusable="false">
+  {sun&&<><circle cx={code===0?32:25} cy={code===0?32:23} r={code===0?17:14} fill="#f3bc59"/>{code===0&&<path d="M32 6v5m0 42v5M6 32h5m42 0h5M13 13l4 4m30 30 4 4m0-38-4 4M17 47l-4 4" fill="none" stroke="#b97834" strokeWidth="2.5" strokeLinecap="round"/>}</>}
+  {code!==0&&!fog&&<path d="M18 46a9 9 0 1 1 1-18 13 13 0 0 1 25 2 8 8 0 0 1-1 16H18Z" fill="#fdfbf5" stroke="#596f91" strokeWidth="2"/>}
+  {(rain||thunder)&&<path d={thunder?"M34 45l-9 10h7l-3 8 10-11h-7":"M21 52l-3 6m14-6-3 6m14-6-3 6"} fill="none" stroke="#416b90" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round"/>}
+  {snow&&<path d="M21 53v7m-3-4h6m18-3v7m-3-4h6m-15-4h6m-3-3v6" fill="none" stroke="#416b90" strokeWidth="2" strokeLinecap="round"/>}
+  {fog&&<path d="M19 24h27M11 32h42M15 40h34m-25 8h16" fill="none" stroke="#526e85" strokeWidth="3" strokeLinecap="round"/>}
+ </svg>;
+}
+function thermalHint(value:number){
+ if(value<8)return '偏冷，出门多带一层';
+ if(value<17)return '较凉，带件外套';
+ if(value>=32)return '偏热，记得补水';
+ if(value>=26)return '体感较暖';
+ return '体感温和';
 }
 async function publicData(url:string,signal:AbortSignal){
  const res=await fetch(url,{signal,credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store'});
@@ -44,11 +61,12 @@ export default function WeatherCard(){
   let active=true;
   const controller=new AbortController();
   const timer=window.setTimeout(()=>controller.abort(),4500);
-  const fields=new URLSearchParams({latitude:String(place.lat),longitude:String(place.lon),timezone:'auto',current:'temperature_2m,weather_code',daily:'temperature_2m_min,temperature_2m_max',forecast_days:'1'});
+  const fields=new URLSearchParams({latitude:String(place.lat),longitude:String(place.lon),timezone:'auto',current:'temperature_2m,weather_code,apparent_temperature',daily:'temperature_2m_min,temperature_2m_max',forecast_days:'1'});
   void publicData('https://api.open-meteo.com/v1/forecast?'+fields,controller.signal).then(data=>{
    const value={now:data?.current?.temperature_2m,code:data?.current?.weather_code,low:data?.daily?.temperature_2m_min?.[0],high:data?.daily?.temperature_2m_max?.[0]};
    if(!Object.values(value).every(Number.isFinite))throw new Error('incomplete forecast');
-   if(active)setWeather(value);
+   const apparent=data?.current?.apparent_temperature;
+   if(active)setWeather({...value,feels:typeof apparent==='number'&&Number.isFinite(apparent)?apparent:null});
   }).catch(()=>{if(active)setError(true)}).finally(()=>window.clearTimeout(timer));
   return()=>{active=false;window.clearTimeout(timer);controller.abort()};
  },[place,attempt]);
@@ -89,9 +107,12 @@ export default function WeatherCard(){
   }catch{if(searchController.current===controller)setNotice(local.length?'可先使用下面的常用城市。':'暂时无法搜索，可先选常用城市。')}
   finally{window.clearTimeout(timer)}
  }
- return <section className="weather-card" aria-label="今日天气">
+ const feels=weather?(weather.feels??weather.now):null;
+ const tone=feels===null?'neutral':feels<17?'cool':feels>=26?'warm':'mild';
+ return <section className="weather-card" data-tone={tone} aria-label="今日天气">
   <div className="weather-top"><span className="weather-label"><span className="cal-kicker">今日天气</span><a className="weather-attribution" href="https://open-meteo.com/" target="_blank" rel="noreferrer" aria-label="天气来源：Open-Meteo">Open-Meteo</a></span><button className="textbtn weather-place" type="button" aria-haspopup="dialog" aria-expanded={choose} onClick={()=>setChoose(true)}>{place?.label??'选城市'} ▾</button></div>
-  <div className="weather-main" role="status">{weather?<><strong>{Math.round(weather.now)}°C</strong><span>{condition(weather.code)}<small>今日 {Math.round(weather.low)}° / {Math.round(weather.high)}°</small></span></>:<span>{error?'天气暂不可用':'正在获取天气…'}</span>}</div>
+  <div className="weather-main" role="status">{weather?<><WeatherGlyph code={weather.code}/><div className="weather-reading"><strong>{Math.round(weather.now)}°C</strong><span>{condition(weather.code)} <small>{Math.round(weather.low)}° / {Math.round(weather.high)}°</small></span></div></>:<span>{error?'天气暂不可用':'正在获取天气…'}</span>}</div>
+  {weather&&feels!==null&&<p className="weather-hint">{weather.feels===null?'当前':'体感'} {Math.round(feels)}° · {thermalHint(feels)}</p>}
   <div className="weather-credit"><button className="textbtn" type="button" disabled={locating} onClick={locate}>{locating?'正在定位…':'我的定位'}</button>{error&&<button className="textbtn" type="button" onClick={()=>{setError(false);retry(n=>n+1)}}>重试</button>}</div>
   <dialog ref={pickerRef} className="weather-dialog" aria-labelledby="weather-picker-title" onClose={()=>setChoose(false)} onClick={e=>{if(e.target===e.currentTarget)setChoose(false)}}><div className="weather-picker"><div className="weather-picker-head"><h2 id="weather-picker-title">选择天气城市</h2><button type="button" className="textbtn" onClick={()=>setChoose(false)}>关闭</button></div><form onSubmit={e=>{e.preventDefault();void search()}}><input aria-label="搜索天气城市" placeholder="如上海、巴黎、Tokyo" value={query} onChange={e=>setQuery(e.target.value)} maxLength={70}/><button className="subtle" type="submit">搜索</button></form>
    {notice&&<p role="status">{notice}</p>}

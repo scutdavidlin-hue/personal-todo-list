@@ -210,3 +210,37 @@ dialog{width:min(440px,calc(100% - 28px));border:1px solid #d8e1f0;border-radius
  .view-calendar .live-heading{padding:4px 11px}
  .view-calendar .live-heading h1{font-size:21px;margin:0}
 }
+
+/* The weather can grow into spare screen space without moving the calendar or tab bar. */
+.weather-card{--sky:#e8eedf;--halo:#cedbc6;--tint-ink:#334e42;position:relative;isolation:isolate;background:linear-gradient(120deg,var(--sky),#faf7ec 82%);overflow:hidden}
+.weather-card[data-tone=cool]{--sky:#e3edf3;--halo:#bccfdf;--tint-ink:#36516b}
+.weather-card[data-tone=warm]{--sky:#f7e8cd;--halo:#efd29d;--tint-ink:#6d4928}
+.weather-card::before{content:"";position:absolute;z-index:-1;width:42%;height:154%;bottom:-77%;right:-9%;border:1px solid var(--halo);border-radius:50%;transform:rotate(-26deg);background:linear-gradient(180deg,transparent,var(--halo));opacity:.55;pointer-events:none}
+.weather-card::after{content:"";position:absolute;z-index:-1;width:38%;height:141%;bottom:-49%;right:-24%;border:1px solid var(--halo);border-radius:50%;transform:rotate(-26deg);pointer-events:none}
+.weather-glyph{width:47px;height:47px;flex:none}
+.weather-reading{display:flex;align-items:baseline;gap:7px;flex-wrap:wrap;min-width:0}
+.weather-reading span{color:var(--tint-ink)}
+.weather-reading small{white-space:nowrap;color:inherit}
+.weather-hint{margin:0;color:var(--tint-ink);font-size:13px;line-height:1.35}
+@media(max-width:680px){
+ .view-calendar .planner-main:has(>.calendar-layout:not([hidden]):not(.entry-preview)){display:flex;flex-direction:column;min-height:calc(100dvh - 46px);padding-bottom:calc(63px + max(6px, env(safe-area-inset-bottom,0px)))}
+ .view-calendar .planner-main>.calendar-layout:not([hidden]):not(.entry-preview){display:flex;flex-direction:column;align-items:stretch;flex:1 0 auto}
+ .view-calendar .weather-card{flex:1 0 auto;grid-template-rows:auto 1fr auto;padding:4px 11px 7px;align-content:center}
+ .view-calendar .weather-main{min-height:37px;align-self:center;flex-wrap:nowrap}
+ .view-calendar .weather-glyph{width:34px;height:34px}
+ .view-calendar .weather-reading{gap:3px 6px}
+ .view-calendar .weather-reading small{margin:0;font-size:10px}
+ .view-calendar .weather-hint{grid-area:3/1/-1/-1;margin:1px 0 0 2px;font-size:11px}
+ .view-calendar .weather-credit{align-self:center}
+}
+@media(max-width:680px) and (min-height:735px){
+ .view-calendar .weather-card{padding:6px 13px 9px}
+ .view-calendar .weather-glyph{width:45px;height:45px}
+ .view-calendar .weather-main strong{font-size:29px}
+}
+@media(max-width:680px) and (max-height:700px){
+ .view-calendar .planner-main:has(>.calendar-layout:not([hidden]):not(.entry-preview)){padding-bottom:calc(58px + max(6px, env(safe-area-inset-bottom,0px)))}
+ .view-calendar .weather-card{padding:2px 9px 4px}
+ .view-calendar .weather-hint{font-size:10px}
+ .view-calendar .weather-glyph{width:30px;height:30px}
+}
