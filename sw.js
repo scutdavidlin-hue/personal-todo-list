@@ -1,4 +1,4 @@
-const CACHE_NAME = "personal-os-shell-planner-20261216-mobile-calendar-touch-v1";
+const CACHE_NAME = "personal-os-shell-planner-20261217-task-overdue-v1";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -20,13 +20,13 @@ const APP_SHELL = [
   "./planner/manifest.webmanifest",
   "./planner/task-editor-core.mjs",
   "./planner/follow-up-core.mjs",
-  "./planner/planner-assets/static/css/8972dec24b2cf7bf.css",
+  "./planner/planner-assets/static/css/3c386d9800f8a6ab.css",
   "./planner/planner-assets/static/chunks/webpack-2f7276e52d2e3215.js",
   "./planner/planner-assets/static/chunks/4bd1b696-92152b0f5947070d.js",
   "./planner/planner-assets/static/chunks/794-3bebb44fc87ca728.js",
-  "./planner/planner-assets/static/chunks/main-app-5fc36cba9407bd04.js",
-  "./planner/planner-assets/static/chunks/app/layout-45e0933cc559e74c.js",
-  "./planner/planner-assets/static/chunks/app/page-f64937258adc263e.js",
+  "./planner/planner-assets/static/chunks/main-app-131bcbfe685c9e38.js",
+  "./planner/planner-assets/static/chunks/app/layout-8877c38d7f93dd7b.js",
+  "./planner/planner-assets/static/chunks/app/page-a7e1b7f44afbccf7.js",
   "./planner/planner-assets/static/chunks/polyfills-42372ed130431b0a.js",
 ];
 
