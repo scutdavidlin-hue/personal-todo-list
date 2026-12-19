@@ -20,7 +20,7 @@ const APP_SHELL = [
   "./planner/manifest.webmanifest",
   "./planner/task-editor-core.mjs",
   "./planner/follow-up-core.mjs",
-  "./planner/planner-assets/static/css/de1c56a1db51493b.css",
+  "./planner/planner-assets/static/css/44276b5acd2ce824.css",
   "./planner/planner-assets/static/chunks/webpack-2f7276e52d2e3215.js",
   "./planner/planner-assets/static/chunks/4bd1b696-92152b0f5947070d.js",
   "./planner/planner-assets/static/chunks/794-3bebb44fc87ca728.js",

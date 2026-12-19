@@ -273,7 +273,9 @@ body,.shell,.workspace{background-color:#f5edd9;color:#263c35}
 .calendar-grid.dates button:hover,.calendar-grid.dates button[aria-pressed=true],.calendar-grid.dates button.selected{background:#dce8d7;color:#233e35}
 .calendar-grid.dates button.today{border-color:#866540;color:#244236;background:#f8e4b9}
 .weather-card{background-image:linear-gradient(113deg,#ecf0dd,#fff8e5 78%)}
-.primary,.rail-add,.new-task{background:#345f52;color:#fffaf0;border-color:#345f52;box-shadow:none}
+.primary,.rail-add{background:#345f52;color:#fffaf0;border-color:#345f52;box-shadow:none}
+.chrono,.date-group h2{background:#fbf4e3;border-color:#d9ccb6;color:#334f43}
+.date-group h2 small,.task-link span{color:#52665c}
 .task-filters button,.calendar-controls button,.weather-place{border-color:#c7b79a}
 .task-filters button.selected,.task-filters button[aria-pressed=true]{background:#dbe8d7;color:#263c35}
 .task-link .task-overdue{background:#f7ded1;color:#872e24}
