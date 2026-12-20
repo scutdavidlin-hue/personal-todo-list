@@ -38,3 +38,9 @@ On phones the calendar uses a compact date grid and weather summary, leaving roo
 
 ### Calendar date and festivals
 The header summarizes today's Gregorian and common lunar festivals in Beijing time. Lunar festivals and Qingming use the Hong Kong Observatory's published calendar tables for 2026–2030 (link in source); after that period the header still shows Gregorian holidays and the date. Explicitly named birthdays/anniversaries already in today's authenticated Google data may also appear; no extra request or storage. Selecting a calendar date opens the Tasks view filtered to that date, including dates beyond the default 30-day view. The date filter includes completed tasks and defaults new task forms to the chosen day.
+
+### Gregorian dates, lunar dates and solar terms
+
+The date grid keeps the Gregorian day as the primary number. Its secondary label is the lunar day (month name on the first day), or the solar term when one falls on that date. The current-day heading and selected-date Tasks view show the complete lunar date. Selecting a day still opens that day's Tasks. Weather and personal anniversary behavior are unchanged.
+
+The bundled, date-only 2025–2030 data comes from the [Hong Kong Observatory Gregorian–lunar conversion tables](https://www.hko.gov.hk/en/gts/time/conversion.htm), in UTC+08. Leap months have a separate month start. Beyond the verified range, supported browsers still show the lunar date through the Chinese calendar in Intl, but do not guess solar terms. The calendar display adds no network requests.
