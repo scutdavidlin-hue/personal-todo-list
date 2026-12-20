@@ -71,3 +71,124 @@ export function specialDayLabels(date,personalTitles=[]){
  if(observed[date])out.push(observed[date]);
  return [...new Set([...personalTitles.map(holidayTitle).filter(Boolean),...out])];
 }
+
+// Hong Kong Observatory Gregorian–lunar tables (UTC+08), 2025–2030.
+// Negative month numbers mark leap months. Terms are dates in conventional order.
+const monthStarts=[
+ ['2025-01-29',1],
+ ['2025-02-28',2],
+ ['2025-03-29',3],
+ ['2025-04-28',4],
+ ['2025-05-27',5],
+ ['2025-06-25',6],
+ ['2025-07-25',-6],
+ ['2025-08-23',7],
+ ['2025-09-22',8],
+ ['2025-10-21',9],
+ ['2025-11-20',10],
+ ['2025-12-20',11],
+ ['2026-01-19',12],
+ ['2026-02-17',1],
+ ['2026-03-19',2],
+ ['2026-04-17',3],
+ ['2026-05-17',4],
+ ['2026-06-15',5],
+ ['2026-07-14',6],
+ ['2026-08-13',7],
+ ['2026-09-11',8],
+ ['2026-10-10',9],
+ ['2026-11-09',10],
+ ['2026-12-09',11],
+ ['2027-01-08',12],
+ ['2027-02-06',1],
+ ['2027-03-08',2],
+ ['2027-04-07',3],
+ ['2027-05-06',4],
+ ['2027-06-05',5],
+ ['2027-07-04',6],
+ ['2027-08-02',7],
+ ['2027-09-01',8],
+ ['2027-09-30',9],
+ ['2027-10-29',10],
+ ['2027-11-28',11],
+ ['2027-12-28',12],
+ ['2028-01-26',1],
+ ['2028-02-25',2],
+ ['2028-03-26',3],
+ ['2028-04-25',4],
+ ['2028-05-24',5],
+ ['2028-06-23',-5],
+ ['2028-07-22',6],
+ ['2028-08-20',7],
+ ['2028-09-19',8],
+ ['2028-10-18',9],
+ ['2028-11-16',10],
+ ['2028-12-16',11],
+ ['2029-01-15',12],
+ ['2029-02-13',1],
+ ['2029-03-15',2],
+ ['2029-04-14',3],
+ ['2029-05-13',4],
+ ['2029-06-12',5],
+ ['2029-07-11',6],
+ ['2029-08-10',7],
+ ['2029-09-08',8],
+ ['2029-10-08',9],
+ ['2029-11-06',10],
+ ['2029-12-05',11],
+ ['2030-01-04',12],
+ ['2030-02-03',1],
+ ['2030-03-04',2],
+ ['2030-04-03',3],
+ ['2030-05-02',4],
+ ['2030-06-01',5],
+ ['2030-07-01',6],
+ ['2030-07-30',7],
+ ['2030-08-29',8],
+ ['2030-09-27',9],
+ ['2030-10-27',10],
+ ['2030-11-25',11],
+ ['2030-12-25',12],
+];
+const termsByYear={
+ 2025:'010501200203021803050320040404200505052106050621070707220807082309070923100810231107112212071221',
+ 2026:'010501200204021803050320040504200505052106050621070707230807082309070923100810231107112212071222',
+ 2027:'010501200204021903060321040504200506052106060621070707230808082309080923100810231107112212071222',
+ 2028:'010601200204021903050320040404190505052006050621070607220807082209070922100810231107112212061221',
+ 2029:'010501200203021803050320040404200505052106050621070707220807082309070923100810231107112212071221',
+ 2030:'010501200204021803050320040504200505052106050621070707230807082309070923100810231107112212071222',
+};
+const termNames='小寒 大寒 立春 雨水 惊蛰 春分 清明 谷雨 立夏 小满 芒种 夏至 小暑 大暑 立秋 处暑 白露 秋分 寒露 霜降 立冬 小雪 大雪 冬至'.split(' ');
+
+const months='正 二 三 四 五 六 七 八 九 十 冬 腊'.split(' ');
+const digits='一二三四五六七八九十';
+const formatDay=n=>n<=10?'初'+digits[n-1]:n<20?'十'+digits[n-11]:n===20?'二十':n<30?'廿'+digits[n-21]:'三十';
+function fallbackLunar(at){
+ try{
+  const parts=new Intl.DateTimeFormat('zh-CN-u-ca-chinese',{month:'long',day:'numeric',timeZone:'Asia/Shanghai'}).formatToParts(at);
+  const month=parts.find(p=>p.type==='month')?.value;
+  const day=Number(parts.find(p=>p.type==='day')?.value);
+  if(month&&day>=1&&day<=30)return {month,day};
+ }catch{}
+ return null;
+}
+export function lunarDayInfo(date){
+ const blank={lunar:'',short:'',term:''};
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return blank;
+ const at=new Date(date+'T00:00:00Z');
+ if(!Number.isFinite(at.valueOf())||at.toISOString().slice(0,10)!==date)return blank;
+ const year=date.slice(0,4),md=date.slice(5).replace('-','');
+ const packed=termsByYear[year]||'';
+ let term='';
+ for(let i=0;i<packed.length;i+=4)if(packed.slice(i,i+4)===md){term=termNames[i/4];break;}
+ let result=null;
+ if(date>=monthStarts[0][0]&&date<='2030-12-31'){
+  let lo=0,hi=monthStarts.length;
+  while(lo+1<hi){const mid=(lo+hi)>>1;if(monthStarts[mid][0]<=date)lo=mid;else hi=mid;}
+  const [first,n]=monthStarts[lo];
+  result={month:(n<0?'闰':'')+months[Math.abs(n)-1]+'月',day:(at.valueOf()-Date.parse(first+'T00:00:00Z'))/86400000+1};
+ }else result=fallbackLunar(at);
+ if(!result)return {lunar:'',short:term,term};
+ const {month,day}=result,dayLabel=formatDay(day);
+ return {lunar:month+dayLabel,short:term||(day===1?month:dayLabel),term};
+}

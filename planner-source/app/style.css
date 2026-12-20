@@ -281,3 +281,15 @@ body,.shell,.workspace{background-color:#f5edd9;color:#263c35}
 .task-filters button.selected,.task-filters button[aria-pressed=true]{background:#dbe8d7;color:#263c35}
 .task-link .task-overdue{background:#f7ded1;color:#872e24}
 :where(button,a,input,textarea,select):focus-visible{outline:2px solid #a46124;outline-offset:2px}
+
+/* Secondary calendar labels fit inside the existing day cells. */
+.calendar-grid.dates button{min-width:0;gap:2px;line-height:1.06}
+.date-lunar{max-width:100%;white-space:nowrap;color:#42574b;font-size:11px;line-height:1.1;font-weight:500}
+.date-lunar.solar-term{color:#76551f;font-weight:750}
+.task-lunar-date{font-size:12px;color:#42574b}
+@media(max-width:680px){
+ .view-calendar .dates button{padding-block:2px;gap:1px}
+ .view-calendar .date-lunar{font-size:10px}
+ .view-calendar .date-tags{height:4px}
+ .view-calendar .date-tags i{width:4px;height:4px}
+}
