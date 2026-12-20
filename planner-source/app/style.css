@@ -293,3 +293,32 @@ body,.shell,.workspace{background-color:#f5edd9;color:#263c35}
  .view-calendar .date-tags{height:4px}
  .view-calendar .date-tags i{width:4px;height:4px}
 }
+
+/* Weather in the same calendar slot: current conditions left, next three days right. */
+.weather-card:has(.weather-split){display:flex;flex-direction:column;gap:0}
+.weather-toolbar{display:flex;align-items:center;gap:7px;min-width:0}
+.weather-toolbar .weather-label{flex:1;gap:3px 6px}
+.weather-toolbar .textbtn{min-height:36px;padding-inline:5px;white-space:nowrap}
+.weather-toolbar .weather-place{max-width:34%;overflow:hidden;text-overflow:ellipsis}
+.weather-split{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);align-items:center;flex:1;min-width:0;gap:8px}
+.weather-current{min-width:0;color:var(--tint-ink);font-size:12px}
+.weather-temperature{display:flex;align-items:center;gap:4px}
+.weather-temperature strong{color:#243d37;font-size:clamp(29px,8vw,42px);font-weight:650;line-height:1;font-variant-numeric:tabular-nums}
+.weather-temperature .weather-glyph{width:27px;height:27px}
+.weather-feels{display:block;margin-top:2px;font-size:12px;line-height:1}
+.weather-forecast{margin:0;padding:0 0 0 8px;list-style:none;border-left:1px solid #4558402e;color:#2f463d;font-size:11px;font-variant-numeric:tabular-nums}
+.weather-forecast-row{display:grid;grid-template-columns:2.1em 16px 2.5em minmax(7px,1fr) 2.5em;gap:3px;align-items:center;height:17px;white-space:nowrap;text-align:right}
+.weather-forecast-row>span:first-child{text-align:left}
+.weather-forecast-row+li{border-top:1px solid #45584018}
+.weather-forecast-row .weather-glyph{display:block;width:16px;height:16px}
+.weather-low{color:#52665c}
+.weather-range{position:relative;height:3px;border-radius:4px;background:#52665c20}
+.weather-range i{position:absolute;top:0;height:100%;min-width:1px;border-radius:inherit;background:linear-gradient(90deg,#8fab9c,#c3a063)}
+@media(min-height:650px){
+ .weather-temperature strong{font-size:clamp(37px,calc(8dvh - 14px),55px)}
+ .weather-temperature .weather-glyph{width:34px;height:34px}
+ .weather-feels{margin-top:4px;font-size:13px}
+ .weather-forecast{font-size:12px}
+ .weather-forecast-row{height:clamp(22px,calc(5dvh - 10px),34px);grid-template-columns:2.1em 20px 2.5em minmax(7px,1fr) 2.5em}
+ .weather-forecast-row .weather-glyph{width:20px;height:20px}
+}
