@@ -35,3 +35,12 @@ test('weather layout fills available mobile space without requiring new private 
  assert.match(card,/weather-glyph/);
  assert.match(css,/calendar-layout:not\(\[hidden\]\):not\(\.entry-preview\)\{display:flex;flex-direction:column;align-items:stretch/);
 });
+
+test('one request includes today and three days, with only future days rendered',()=>{
+ const card=read('./app/WeatherCard.tsx'),css=read('./app/style.css');
+ assert.match(card,/forecast_days:'4'/);
+ assert.match(card,/const i=offset\+1/);
+ assert.match(card,/length:3/);
+ assert.match(card,/aria-label="未来三天天气/);
+ assert.match(css,/\.weather-split\{display:grid/);
+});
