@@ -35,6 +35,14 @@ assert.equal(await b.session(),false);assert.equal(sent.length,0);
 localStorage.setItem('task-sync-auth-session-v1',JSON.stringify({access_token:'synthetic-test-token',expires_at:Math.floor(Date.now()/1000)+1000}));
 assert.equal(await b.session(),true);
 assert.equal((await b.tasks())[0].date,'2026-12-14');
+Object.assign(task,{done:true,status:'completed',completedAt:'2026-12-21T16:15:21.100Z'});
+const completed=(await b.tasks())[0];
+assert.equal(completed.completedAt,'2026-12-21T16:15:21.100Z');
+assert.equal(completed.completedDate,'2026-12-22');
+assert.equal(completed.date,'2026-12-14');
+delete task.completedAt;
+Object.assign(task,{done:false,status:'open'});
+
 let releaseSchedule, signalCore;
 holdSchedule=new Promise(r=>{releaseSchedule=r});
 const core=new Promise(r=>{signalCore=r});
