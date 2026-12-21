@@ -1,3 +1,4 @@
+import { ownerAccess } from "../_shared/personal-owner-gate.js";
 import { applyTaskSchedulePatch } from "../_shared/schedule-core.js";
 import { writeReceipt } from "../_shared/write-receipt.js";
 import {
@@ -129,6 +130,8 @@ async function authenticatedUser(request: Request) {
     });
   }
   if (!response.ok || !user?.id) throw new ApiError("登录状态暂时无法核实", 503, "AUTH_SERVICE_UNAVAILABLE", { retryable: true, provider_layer: "supabase_auth", provider_status: response.status });
+  const gate = ownerAccess(user.id, Deno.env.get("OWNER_USER_ID"));
+  if (gate) throw new ApiError(gate.status === 503 ? "Personal OS 单账号校验尚未配置" : "仅原 Personal OS 账号可进入", gate.status, gate.code);
   return user;
 }
 
