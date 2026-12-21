@@ -1,4 +1,4 @@
-const CACHE_NAME = "personal-os-shell-planner-20261222-home-notes-v3";
+const CACHE_NAME = "personal-os-shell-planner-20261222-goal-journal-v1";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -24,11 +24,11 @@ const APP_SHELL = [
   "./planner/planner-assets/static/chunks/11df5a91-c22ab9204981639e.js",
   "./planner/planner-assets/static/chunks/146-831c37dc12071ac1.js",
   "./planner/planner-assets/static/chunks/app/layout-414834a07309885d.js",
-  "./planner/planner-assets/static/chunks/app/page-aa04df9a2ed3b6d0.js",
+  "./planner/planner-assets/static/chunks/app/page-48409f869870d237.js",
   "./planner/planner-assets/static/chunks/main-app-2dad41b8fcd43646.js",
   "./planner/planner-assets/static/chunks/polyfills-42372ed130431b0a.js",
   "./planner/planner-assets/static/chunks/webpack-7e7c1656c28c97f8.js",
-  "./planner/planner-assets/static/css/1d8d2fa7512395ef.css",
+  "./planner/planner-assets/static/css/9c2c39567630665f.css",
 ];
 
 self.addEventListener("install", (event) => {

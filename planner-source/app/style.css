@@ -420,3 +420,37 @@ body,.shell,.workspace{background-color:#f5edd9;color:#263c35}
 .month-notes summary{font-size:11px;color:#345f50;min-height:32px;align-content:center}
 @media(max-width:380px) and (max-height:700px){.month-notes{padding:6px 7px}.month-notes p{font-size:10px;line-height:1.28}}
 .routine-import{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11px}.routine-import .textbtn{min-height:36px}
+
+/* Goals are a two-card paper journal, not a second dashboard. */
+.view-goals .goal-titlebar,.view-goals .goal-book{width:100%;max-width:760px;margin-inline:auto;box-sizing:border-box}
+.view-goals .goal-titlebar{margin-block:3px 1px;padding:0 1px 7px;border-bottom:1px solid #d3c9b2}
+.view-goals .goal-titlebar h1{margin:0;font-size:clamp(21px,5.4vw,31px);font-weight:725;line-height:1.18;letter-spacing:.01em;color:#24463b}
+.view-goals .goal-book{display:grid;gap:10px;align-content:start}
+.view-goals .goal-family{--goal-ink:#28483d;--goal-edge:#dccfb5;background:#fffaf0;border:1px solid var(--goal-edge);border-radius:15px 13px 15px 13px;padding:0;min-width:0;overflow:hidden}
+.view-goals .goal-family.monthly{border-color:#c8d0bb}
+.view-goals .goal-section-heading{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:7px;padding:3px 9px 3px 13px;background:#f1eddf;border-bottom:1px solid #e6ddca}
+.view-goals .monthly .goal-section-heading{background:#e1e9d9;border-bottom-color:#d3dcc6}
+.view-goals .goal-section-heading h2{font-size:clamp(16px,4.5vw,20px);letter-spacing:.015em;margin:0;font-weight:720;color:#24463b;overflow-wrap:anywhere}
+.view-goals .goal-add{display:inline-flex;gap:3px;align-items:center;justify-content:center;padding:0 8px;color:#263f35;font-size:12px;font-weight:680;white-space:nowrap;min-height:44px;min-width:44px}
+.view-goals .goal-add svg{flex:none}
+.view-goals .goal-pages{margin:0;padding:0 12px}
+.view-goals .goal-page{padding:0;border:0}
+.view-goals .goal-page+.goal-page{border-top:1px solid #e7deca}
+.view-goals .goal-open{min-height:49px;gap:8px;padding:7px 0;color:#213e34}
+.view-goals .goal-entry-copy{display:grid;gap:3px;min-width:0}
+.view-goals .goal-entry-copy strong{font-size:14px;font-weight:690;line-height:1.27;overflow-wrap:anywhere}
+.view-goals .goal-preview{color:#566459;font-size:12px;line-height:1.34;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+.view-goals .goal-entry-meta{display:flex;align-items:center;justify-content:flex-end;gap:2px;max-width:43%;flex-shrink:0;color:#536355}
+.view-goals .goal-entry-meta svg,.view-goals .goal-next svg,.view-goals .goal-history svg{flex:none}
+.view-goals .goal-origin{display:block;font-size:10px;line-height:1.2;margin:0;text-align:right;color:#4c6251}
+.view-goals .goal-next{min-height:44px;padding:5px 0;border:0;background:none;border-radius:0;display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:7px;max-width:100%;font-size:12px;color:#3a5a48}
+.view-goals .goal-next span{min-width:0;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+.view-goals .goal-slot-empty{margin:0;padding:9px 13px 11px;font-size:12px;color:#536451}
+.view-goals .goal-history{padding:0 12px;background:#f7f1e4;border-color:#ded3bb;border-radius:12px}
+.view-goals .goal-history summary{display:flex;align-items:center;gap:7px;color:#3c5144;font-size:13px}
+.view-goals .goal-history summary small{margin-left:auto;color:#566452}
+.view-goals .goal-history summary svg{transition:transform .15s ease}
+.view-goals .goal-history[open] summary svg{transform:rotate(90deg)}
+.view-goals .goal-history-group{border-top:1px solid #ded3bb;margin:0;padding:.55rem 0}
+.view-goals .goal-history-group .goal-pages{padding:0}
+@media(prefers-reduced-motion:reduce){.view-goals .goal-history summary svg{transition:none}}
