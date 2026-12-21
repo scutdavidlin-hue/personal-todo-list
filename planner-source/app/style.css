@@ -476,3 +476,24 @@ body,.shell,.workspace{background-color:#f5edd9;color:#263c35}
  .view-calendar .today-card-head{padding-block:8px}
  .view-calendar .month-notes{padding-bottom:8px}
 }
+
+/* A seasonal postcard uses growing space inside the existing card, not another row. */
+.month-notes .term-card{position:relative}
+.month-notes .term-date{padding-right:29px}
+.month-notes .term-card .season-postcard{display:block;min-width:0}
+.season-postcard .season-sketch{position:absolute;top:4px;right:3px;width:27px;height:14px;display:block}
+.season-sketch{--season-land:#a9c2a3}
+.season-summer{--season-land:#82aa8d}.season-autumn{--season-land:#c3a573}.season-winter{--season-land:#9eb2a9}
+.month-notes .season-fact{display:none}
+@media(min-width:405px) and (min-height:850px), (min-width:681px){
+ .month-notes{display:flex;flex-direction:column}
+ .month-notes .term-notes{flex:1}
+ .month-notes .term-card{display:flex;flex-direction:column}
+ .month-notes .term-date{padding-right:0}
+ .month-notes .term-card .season-postcard{display:flex;flex-direction:column;flex:1 0 auto;
+  margin-top:7px;background:#f0eddd;border:1px solid #dcd3bc;border-radius:9px;overflow:hidden}
+ .month-notes .term-card .postcard-bowl{background:#f6e9d4;border-color:#e0d0b2}
+ .season-postcard .season-sketch{position:static;flex:1 0 auto;width:100%;height:32px;max-height:105px}
+ .month-notes .season-fact{display:block;box-sizing:border-box;width:100%;
+  border-top:1px solid #8f8a692f;padding:4px 6px;margin:0;color:#415647;font-size:10px;line-height:1.4}
+}

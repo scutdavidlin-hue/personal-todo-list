@@ -52,3 +52,19 @@ export function monthNotes(month,today,entries=[]){
  const family=[...hits.values()].sort((a,b)=>Number(a.date<today)-Number(b.date<today)||a.date.localeCompare(b.date)||a.title.localeCompare(b.title));
  return {terms,family};
 }
+
+// Hong Kong Observatory longitude table: https://www.hko.gov.hk/sc/gts/time/24solarterms.htm
+const solarOrder=Object.keys(termNotes);
+const highlights={
+ 大雪:'按节气算，大雪进入了仲冬。',
+ 冬至:'冬至这天，广州的白昼是一年中最短的。',
+ 春分:'春分时，太阳直射赤道附近。',
+ 秋分:'秋分过后，北半球夜晚逐渐比白天长。',
+ 夏至:'夏至过后，广州的白昼开始慢慢变短。',
+};
+export function seasonPostcard(term){
+ const index=solarOrder.indexOf(term);
+ if(index<0)return {scene:'winter',fact:'二十四节气每隔约半个月交替。'};
+ const scene=term==='大雪'?'snow':term==='冬至'?'bowl':['spring','summer','autumn','winter'][Math.floor(index/6)];
+ return {scene,fact:highlights[term]||'这个节气，太阳到达黄经 '+((315+index*15)%360)+'°。'};
+}

@@ -19,3 +19,13 @@ test('lower panel admits family days, not customers, work, or birthday errands',
  ]).family;
  assert.deepEqual(family.map(x=>[x.date,x.title]),[['2026-12-23','我们结婚纪念日'],['2026-12-27','奶奶生日'],['2026-12-20','妈妈生日']]);
 });
+test('all calendar months have local postcards; December has distinct winter illustrations',async()=>{
+ const {seasonPostcard}=await import('./app/month-notes.mjs');
+ const terms=Array.from({length:12},(_,n)=>monthNotes('2026-'+String(n+1).padStart(2,'0'),'2026-12-22').terms).flat();
+ assert.equal(terms.length,24);
+ for(const {title} of terms)assert.ok(seasonPostcard(title).fact.length>=11);
+ assert.equal(seasonPostcard('大雪').scene,'snow');
+ assert.equal(seasonPostcard('冬至').scene,'bowl');
+ assert.match(seasonPostcard('冬至').fact,/广州.*白昼.*最短/);
+ assert.match(seasonPostcard('雨水').fact,/330°/);
+});

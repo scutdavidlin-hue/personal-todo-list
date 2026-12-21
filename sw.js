@@ -1,4 +1,4 @@
-const CACHE_NAME = "personal-os-shell-planner-20261222-ios27-edge-v1";
+const CACHE_NAME = "personal-os-shell-planner-20261222-season-cards-v1";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -24,11 +24,11 @@ const APP_SHELL = [
   "./planner/planner-assets/static/chunks/11df5a91-c22ab9204981639e.js",
   "./planner/planner-assets/static/chunks/146-831c37dc12071ac1.js",
   "./planner/planner-assets/static/chunks/app/layout-414834a07309885d.js",
-  "./planner/planner-assets/static/chunks/app/page-d350b82bfcb1eb7f.js",
+  "./planner/planner-assets/static/chunks/app/page-35f2b82368b3b0c1.js",
   "./planner/planner-assets/static/chunks/main-app-2dad41b8fcd43646.js",
   "./planner/planner-assets/static/chunks/polyfills-42372ed130431b0a.js",
   "./planner/planner-assets/static/chunks/webpack-7e7c1656c28c97f8.js",
-  "./planner/planner-assets/static/css/011f66ae4b438bcf.css",
+  "./planner/planner-assets/static/css/39a95b700d1e3055.css",
 ];
 
 self.addEventListener("install", (event) => {
