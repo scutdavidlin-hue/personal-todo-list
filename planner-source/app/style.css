@@ -420,3 +420,11 @@ body,.shell,.workspace{background-color:#f5edd9;color:#263c35}
 .month-notes summary{font-size:11px;color:#345f50;min-height:32px;align-content:center}
 @media(max-width:380px) and (max-height:700px){.month-notes{padding:6px 7px}.month-notes p{font-size:10px;line-height:1.28}}
 .routine-import{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11px}.routine-import .textbtn{min-height:36px}
+
+.goal-card-actions{margin-left:auto;display:flex;align-items:center;gap:1px;flex-shrink:0}
+.goal-meta .goal-card-actions .icon-button{margin-left:0;flex:none;min-width:44px;min-height:44px}
+.goal-meta-label{min-width:0;overflow-wrap:anywhere}
+.goal-card .goal-pin[aria-pressed="true"]{background:#dce7d5;color:#264d3f;border-color:#bdcdb7}
+.goal-pin-label{color:#41604e;background:#edf1e5;padding:3px 6px;border-radius:6px;font-size:10px;white-space:nowrap}
+.goal-card-pinned{border-color:#a0b297}
+.goal-pin:focus-visible{outline:2px solid #335f52;outline-offset:2px}

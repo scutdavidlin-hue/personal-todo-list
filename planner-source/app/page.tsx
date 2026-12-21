@@ -1,6 +1,7 @@
 'use client';
 import {useEffect,useMemo,useRef,useState} from 'react';
-import GoalBoard,{type Goal} from './GoalBoard';
+import type {Goal} from './GoalBoard';
+import {orderPinnedGoals,toggleGoalPin} from './goal-pin.mjs';
 import {OTHER_GOALS,goalWindow,periodLabel} from '../public/goal-periods.mjs';
 import WeatherCard from './WeatherCard';
 import DailyRoutine from './DailyRoutine';
@@ -13,8 +14,9 @@ import {TASK_TITLE_LIMIT,normalizeTitle,titleLength,splitTitleOverflow,taskChang
 import {snapshotPrevious,validFollowUpDate,type Previous} from '../public/follow-up-core.mjs';
 
 type View='calendar'|'tasks'|'goals';
-type IconName='today'|'inbox'|'plans'|'runs'|'logo'|'star'|'plus'|'check'|'calendar'|'more'|'play'|'close'|'clock'|'reset'|'chevron'|'voice'|'edit'|'channel';
+type IconName='today'|'inbox'|'plans'|'runs'|'logo'|'star'|'plus'|'check'|'calendar'|'more'|'play'|'close'|'clock'|'reset'|'chevron'|'voice'|'edit'|'channel'|'pin';
 const drawings:Record<IconName,React.ReactNode> = {
+ pin:<><path d="M15 4l5 5-2.5 1-3 3-.5 4-7-7 4-.5 3-3L15 4Z"/><path d="m10.5 13.5-5 5"/></>,
  channel:<><circle cx="5" cy="12" r="2.5"/><circle cx="18.5" cy="5.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/><path d="m7.3 11 8.9-4.5m-8.9 6.5 8.9 4.5"/></>,
  star:<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9Z"/>,
  logo:<><path d="M12 2 22 12 12 22 2 12Z"/><path d="M12 7v10M7 12h10"/></>,
@@ -92,6 +94,22 @@ export default function Page(){
  const textEditorOpen=!!(task||goal);
  const windows=useMemo(()=>goalWindow(today),[today]);
  const titleRef=useRef<HTMLTextAreaElement>(null),dlg=useRef<HTMLDialogElement>(null),bridge=useRef<Bridge|null>(null),goalRead=useRef({at:0,refresh:-1,write:-1}),reconcile=useRef<ReturnType<typeof setTimeout>|null>(null),operation=useRef(false),reading=useRef(false),hasTasks=useRef(false),ticket=useRef(0),calendarCache=useRef(new Map<string,CalendarCache>()),lastAutoRefresh=useRef(0);
+ const [pinnedGoalId,setPinnedGoalId]=useState('');
+ const goalAccount=status==='ready'?bridge.current?.account()||'':'';
+ const goalPinKey=goalAccount?'personal-os-goal-pin-v1:'+goalAccount:'';
+ useEffect(()=>{
+  if(!goalPinKey){setPinnedGoalId('');return;}
+  try{setPinnedGoalId(localStorage.getItem(goalPinKey)||'')}catch{setPinnedGoalId('')}
+ },[goalPinKey]);
+ const orderedGoals=useMemo(()=>orderPinnedGoals(goals,pinnedGoalId),[goals,pinnedGoalId]);
+ function pinGoal(g:Goal){
+  if(!goalPinKey)return;
+  const next=toggleGoalPin(pinnedGoalId,g.id);
+  try{
+   if(next)localStorage.setItem(goalPinKey,next);else localStorage.removeItem(goalPinKey);
+   setPinnedGoalId(next);setToast(next?'已置顶':'已取消置顶');
+  }catch{setToast('此浏览器不能保存置顶。')}
+ }
  function requestRefresh(){if(!operation.current){if(reconcile.current){clearTimeout(reconcile.current);reconcile.current=null}setRefreshTick(n=>n+1)}}
  useEffect(()=>()=>{if(reconcile.current)clearTimeout(reconcile.current)},[]);
  function reconnect(){bridge.current?.login()}
@@ -207,7 +225,7 @@ export default function Page(){
  const todayLunar=useMemo(()=>lunarDayInfo(today),[today]);
  const selectedLunar=useMemo(()=>lunarDayInfo(tasksDate),[tasksDate]);
  const titles={calendar:mounted?(specialLabels[0]||fmt(today)):'日历',tasks:'任务清单',goals:'目标手账'};
- const desc={calendar:'同一张日历，看清日程和到期任务。',tasks:'照着日期往下看，知道这周和接下来一个月要做什么。',goals:'安排下个月，接着做还没完成的。'};
+ const desc={calendar:'同一张日历，看清日程和到期任务。',tasks:'照着日期往下看，知道这周和接下来一个月要做什么。',goals:''};
  function close(){setTask(null);setGoal(null);setEvent(null);setAgendaOpen(false);setFault('');setDiscard(false);setComposing(false)}
  function requestClose(){if(operation.current)return;if((goal&&goalDraftChanged(goal))||task&&(task.id?Object.keys(taskChanges(task)).length>0:!!(task.title.trim()||task.note.trim()||(task.previous&&task.date)))){setDiscard(true);return}close()}
  function moveOverflow(){if(!task)return;const {head,tail}=splitTitleOverflow(task.title);if(!tail)return;setTask({...task,title:head,note:task.note?task.note+'\n\n'+tail:tail});setFault('');setToast('多出的文字已移到备注，保存前可以再检查。')}
@@ -371,10 +389,17 @@ export default function Page(){
     {groups.length?groups.map(d=><div key={d} className="date-group"><h2>{d===today?'今天':d?fmt(d):'未定日期'}{d===today&&<small>北京时间</small>}</h2>{taskGroups.get(d)?.map(taskRow)}</div>):<div className="empty"><Icon name="today" size={25}/><strong>{!hasTasks.current?(taskState.includes('未能')?'暂未读到任务':'正在同步任务…'):'这里还没有任务'}</strong>{hasTasks.current&&<span>{tasksDate?'这一天还没有任务。':'新记录随时能放进来。'}</span>}</div>}
     {filteredTasks.length>visibleTaskCount&&<button className="textbtn task-show-more" onClick={()=>setVisibleTaskCount(n=>n+TASK_PAGE_SIZE)}>显示更多任务（剩 {filteredTasks.length-visibleTaskCount} 条）</button>}
    </section></div>}
-  {status==='ready'&&view==='goals'&&<GoalBoard goals={goals} windows={windows} state={goalState} refresh={requestRefresh}
-    onAdd={period=>setGoal(blankGoal(period))}
-    onEdit={g=>setGoal({...g,originalNote:g.note??'',originalTitle:g.title,originalNext:g.next,originalPeriod:g.period,done:g.status==='Completed'})}
-    onStep={step} linked={g=>tasks.some(t=>t.goal===g.id&&!t.done)}/>}
+  {status==='ready'&&view==='goals'&&<div className="plan-grid goal-grid">
+   {goalState&&<p className="goal-status" role="status">{goalState}</p>}
+   {!goalState&&!goals.length&&<div className="plan-card empty-goals"><span className="mini mint"><Icon name="plans"/></span><h2>目标备忘留给你填写</h2><button className="primary" onClick={()=>setGoal(blankGoal(windows.months[1]))}>写下第一个目标</button></div>}
+   {orderedGoals.map(g=><article className={'plan-card goal-card'+(g.id===pinnedGoalId?' goal-card-pinned':'')} key={g.id}>
+    <div className="goal-meta"><span className="mini mint"><Icon name="plans"/></span><span className="goal-meta-label">{g.period?.startsWith('month:')?periodLabel(g.period):({short:'短期',medium:'中期',long:'长期'} as Record<string,string>)[g.scope]||'长期'}</span>
+    {g.id===pinnedGoalId&&<span className="goal-pin-label">置顶</span>}
+    <div className="goal-card-actions"><button type="button" className="icon-button goal-pin" aria-pressed={g.id===pinnedGoalId} title={g.id===pinnedGoalId?'取消置顶':'置顶'} aria-label={(g.id===pinnedGoalId?'取消置顶：':'置顶：')+g.title} onClick={()=>pinGoal(g)}><Icon name="pin" size={19}/></button><button type="button" className="icon-button" onClick={()=>setGoal({...g,originalNote:g.note??'',originalTitle:g.title,originalNext:g.next,originalPeriod:g.period,done:g.status==='Completed'})} aria-label={'编辑目标：'+g.title}><Icon name="edit" size={18}/></button></div></div>
+    <h2>{g.title}</h2>{g.note?.trim()&&<p className="goal-note">{g.note}</p>}
+    {g.next&&g.status!=='Completed'&&<div className="next-step"><span>想做的下一步</span><p>{g.next}</p><button onClick={()=>step(g)}>{tasks.some(t=>t.goal===g.id&&!t.done)?'打开关联任务':'把这一步加入任务'}<Icon name="chevron" size={16}/></button></div>}
+   </article>)}
+  </div>}
 
   <footer><span>Personal OS</span><span>·</span><span>北京时间 · 星标保存在当前设备</span></footer>
   </main></div>
