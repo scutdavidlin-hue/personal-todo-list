@@ -7,7 +7,8 @@ const presets:Place[]=[
  {label:'深圳',lat:22.54,lon:114.06},{label:'杭州',lat:30.27,lon:120.16},
  {label:'福州',lat:26.08,lon:119.30},{label:'北京',lat:39.90,lon:116.41},
 ];
-type Weather={now:number,low:number,high:number,code:number,feels:number|null};
+type ForecastDay={date:string,code:number|null,low:number|null,high:number|null};
+type Weather={now:number,code:number,feels:number|null,days:ForecastDay[]};
 const key='personal-os-weather-city-v2';
 function coords(lat:unknown,lon:unknown){return typeof lat==='number'&&typeof lon==='number'&&Number.isFinite(lat)&&Number.isFinite(lon)&&Math.abs(lat)<=90&&Math.abs(lon)<=180}
 function condition(code:number){
@@ -29,25 +30,27 @@ function WeatherGlyph({code}:{code:number}){
   {fog&&<path d="M19 24h27M11 32h42M15 40h34m-25 8h16" fill="none" stroke="#526e85" strokeWidth="3" strokeLinecap="round"/>}
  </svg>;
 }
-function thermalHint(value:number){
- if(value<8)return '偏冷，出门多带一层';
- if(value<17)return '较凉，带件外套';
- if(value>=32)return '偏热，记得补水';
- if(value>=26)return '体感较暖';
- return '体感温和';
+const finite=(value:unknown)=>typeof value==='number'&&Number.isFinite(value)?value:null;
+const dateFormat=new Intl.DateTimeFormat('zh-CN',{weekday:'short',timeZone:'UTC'});
+function weekday(date:string){
+ const value=new Date(date+'T00:00:00Z');
+ return Number.isNaN(value.getTime())?'':dateFormat.format(value);
 }
+const temp=(value:number|null)=>value===null?'—':String(Math.round(value))+'°';
 async function publicData(url:string,signal:AbortSignal){
  const res=await fetch(url,{signal,credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store'});
  if(!res.ok)throw new Error('weather unavailable');
  return res.json();
 }
 export default function WeatherCard(){
+ const [detail,setDetail]=useState(false);
  const [place,setPlace]=useState<Place|null>(null);
  const [weather,setWeather]=useState<Weather|null>(null),[error,setError]=useState(false);
  const [attempt,retry]=useState(0),[choose,setChoose]=useState(false);
  const [query,setQuery]=useState(''),[results,setResults]=useState<Place[]>([]),[notice,setNotice]=useState('');
  const [locating,setLocating]=useState(false);
- const pickerRef=useRef<HTMLDialogElement>(null);
+ const pickerRef=useRef<HTMLDialogElement>(null),detailRef=useRef<HTMLDialogElement>(null);
+ useEffect(()=>{const d=detailRef.current;if(!d)return;if(detail&&!d.open)d.showModal();else if(!detail&&d.open)d.close()},[detail]);
  useEffect(()=>{const d=pickerRef.current;if(!d)return;if(choose&&!d.open)d.showModal();else if(!choose&&d.open)d.close()},[choose]);
  const searchController=useRef<AbortController|null>(null),locationRequest=useRef(0);
  useEffect(()=>{
@@ -61,12 +64,18 @@ export default function WeatherCard(){
   let active=true;
   const controller=new AbortController();
   const timer=window.setTimeout(()=>controller.abort(),4500);
-  const fields=new URLSearchParams({latitude:String(place.lat),longitude:String(place.lon),timezone:'auto',current:'temperature_2m,weather_code,apparent_temperature',daily:'temperature_2m_min,temperature_2m_max',forecast_days:'1'});
+  const fields=new URLSearchParams({latitude:String(place.lat),longitude:String(place.lon),timezone:'auto',current:'temperature_2m,weather_code,apparent_temperature',daily:'temperature_2m_min,temperature_2m_max,weather_code',forecast_days:'4'});
   void publicData('https://api.open-meteo.com/v1/forecast?'+fields,controller.signal).then(data=>{
-   const value={now:data?.current?.temperature_2m,code:data?.current?.weather_code,low:data?.daily?.temperature_2m_min?.[0],high:data?.daily?.temperature_2m_max?.[0]};
-   if(!Object.values(value).every(Number.isFinite))throw new Error('incomplete forecast');
+   const now=finite(data?.current?.temperature_2m), code=finite(data?.current?.weather_code);
+   if(now===null||code===null)throw new Error('incomplete current weather');
+   const daily=data?.daily;
+   const days=Array.from({length:3},(_,offset)=>{
+    const i=offset+1; // first entry is today in the selected city's time zone
+    const date=daily?.time?.[i];
+    return {date:typeof date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(date)?date:'',code:finite(daily?.weather_code?.[i]),low:finite(daily?.temperature_2m_min?.[i]),high:finite(daily?.temperature_2m_max?.[i])};
+   });
    const apparent=data?.current?.apparent_temperature;
-   if(active)setWeather({...value,feels:typeof apparent==='number'&&Number.isFinite(apparent)?apparent:null});
+   if(active)setWeather({now,code,days,feels:typeof apparent==='number'&&Number.isFinite(apparent)?apparent:null});
   }).catch(()=>{if(active)setError(true)}).finally(()=>window.clearTimeout(timer));
   return()=>{active=false;window.clearTimeout(timer);controller.abort()};
  },[place,attempt]);
@@ -108,12 +117,36 @@ export default function WeatherCard(){
   finally{window.clearTimeout(timer)}
  }
  const feels=weather?(weather.feels??weather.now):null;
+ const ranges=weather?.days.flatMap(day=>day.low!==null&&day.high!==null&&day.high>=day.low?[day.low,day.high]:[])??[];
+ const floor=ranges.length?Math.min(...ranges):0, span=Math.max(1,(ranges.length?Math.max(...ranges):0)-floor);
  const tone=feels===null?'neutral':feels<17?'cool':feels>=26?'warm':'mild';
- return <section className="weather-card" data-tone={tone} aria-label="今日天气">
-  <div className="weather-top"><span className="weather-label"><span className="cal-kicker">今日天气</span><a className="weather-attribution" href="https://open-meteo.com/" target="_blank" rel="noreferrer" aria-label="天气来源：Open-Meteo">Open-Meteo</a></span><button className="textbtn weather-place" type="button" aria-haspopup="dialog" aria-expanded={choose} onClick={()=>setChoose(true)}>{place?.label??'选城市'} ▾</button></div>
-  <div className="weather-main" role="status">{weather?<><WeatherGlyph code={weather.code}/><div className="weather-reading"><strong>{Math.round(weather.now)}°C</strong><span>{condition(weather.code)} <small>{Math.round(weather.low)}° / {Math.round(weather.high)}°</small></span></div></>:<span>{error?'天气暂不可用':'正在获取天气…'}</span>}</div>
-  {weather&&feels!==null&&<p className="weather-hint">{weather.feels===null?'当前':'体感'} {Math.round(feels)}° · {thermalHint(feels)}</p>}
-  <div className="weather-credit"><button className="textbtn" type="button" disabled={locating} onClick={locate}>{locating?'正在定位…':'我的定位'}</button>{error&&<button className="textbtn" type="button" onClick={()=>{setError(false);retry(n=>n+1)}}>重试</button>}</div>
+ return <section className="today-weather" data-tone={tone} aria-label="今日天气">
+  <button type="button" className="today-weather-open" aria-haspopup="dialog" aria-expanded={detail} onClick={()=>setDetail(true)}>
+   <span>{place?.label??'广州'}</span>
+   {weather?<strong><WeatherGlyph code={weather.code}/>{temp(weather.now)} <small>{condition(weather.code)}</small></strong>:<strong>{error?'天气暂无':'天气加载中'}</strong>}
+  </button>
+  <dialog ref={detailRef} className="weather-dialog today-weather-dialog" aria-labelledby="today-weather-title" onClose={()=>setDetail(false)}>
+  <div className="weather-card" data-tone={tone}>
+  <div className="weather-picker-head"><h2 id="today-weather-title">今日及未来三天</h2><button type="button" className="textbtn" onClick={()=>setDetail(false)}>关闭天气详情</button></div>
+  <div className="weather-toolbar">
+   <span className="weather-label"><span className="cal-kicker">天气</span><a className="weather-attribution" href="https://open-meteo.com/" target="_blank" rel="noreferrer" aria-label="天气来源：Open-Meteo">Open-Meteo</a></span>
+   <button className="textbtn" type="button" disabled={locating} onClick={locate}>{locating?'定位中…':'我的定位'}</button>
+   <button className="textbtn weather-place" type="button" aria-haspopup="dialog" aria-expanded={choose} onClick={()=>setChoose(true)}>{place?.label??'选城市'} ▾</button>
+  </div>
+  <div className="weather-split">
+   <div className="weather-current" role="status">
+    {weather?<><div className="weather-temperature"><strong>{temp(weather.now)}</strong><WeatherGlyph code={weather.code}/></div><span className="weather-feels">{weather.feels===null?condition(weather.code):'体感 '+temp(weather.feels)}</span></>:<span>{error?'天气暂不可用':'正在获取天气…'}</span>}
+    {error&&<button className="textbtn" type="button" onClick={()=>{setError(false);retry(n=>n+1)}}>重试</button>}
+   </div>
+   {weather&&<ul className="weather-forecast" aria-label="未来三天天气（最低温至最高温）">
+    {weather.days.map((day,i)=><li key={day.date||i} className="weather-forecast-row">
+     <span>{i===0?'明天':weekday(day.date)||(i===1?'后天':'第3天')}</span>
+     {day.code===null?<span aria-label="天气情况暂无">—</span>:<span role="img" aria-label={condition(day.code)}><WeatherGlyph code={day.code}/></span>}
+     <span className="weather-low">{temp(day.low)}</span><span className="weather-range" aria-hidden="true">{day.low!==null&&day.high!==null&&day.high>=day.low&&<i style={{left:(day.low-floor)/span*100+'%',width:(day.high-day.low)/span*100+'%'}}/>}</span><span>{temp(day.high)}</span>
+    </li>)}
+   </ul>}
+  </div>
+  </div></dialog>
   <dialog ref={pickerRef} className="weather-dialog" aria-labelledby="weather-picker-title" onClose={()=>setChoose(false)} onClick={e=>{if(e.target===e.currentTarget)setChoose(false)}}><div className="weather-picker"><div className="weather-picker-head"><h2 id="weather-picker-title">选择天气城市</h2><button type="button" className="textbtn" onClick={()=>setChoose(false)}>关闭</button></div><form onSubmit={e=>{e.preventDefault();void search()}}><input aria-label="搜索天气城市" placeholder="如上海、巴黎、Tokyo" value={query} onChange={e=>setQuery(e.target.value)} maxLength={70}/><button className="subtle" type="submit">搜索</button></form>
    {notice&&<p role="status">{notice}</p>}
    <ul aria-label={results.length?'搜索结果':'常用城市'}>{(results.length?results:presets).map((p,i)=><li key={p.label+':'+i}><button className="subtle" type="button" onClick={()=>apply(p,true)}>{p.label}</button></li>)}</ul>

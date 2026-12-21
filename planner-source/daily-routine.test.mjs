@@ -1,0 +1,22 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {blankRoutine,readRoutine,setRoutineCheck,updateTitles} from './app/daily-routine.mjs';
+test('exactly three empty slots by default, no completed placeholders',()=>{
+ const state=blankRoutine();
+ assert.deepEqual(state.titles,['','','']);
+ assert.equal(setRoutineCheck(state,'2026-12-21',0,true),state);
+ assert.deepEqual(readRoutine('{invalid/'),state);
+});
+test('reuses titles but not checkmarks across Beijing dates',()=>{
+ let state=updateTitles(blankRoutine(),['一','二','三','不要第四项']);
+ state=setRoutineCheck(state,'2026-12-31',0,true);
+ assert.deepEqual(state.checks['2026-12-31'],[true,false,false]);
+ assert.equal(state.checks['2027-01-01'],undefined);
+ assert.deepEqual(readRoutine(JSON.stringify(state)),state);
+});
+test('renamed slot is unchecked but keeps the other slots',()=>{
+ let s=updateTitles(blankRoutine(),['一','二']);
+ s=setRoutineCheck(setRoutineCheck(s,'2026-12-21',0,true),'2026-12-21',1,true);
+ const next=updateTitles(s,['另一个','二']);
+ assert.deepEqual(next.checks['2026-12-21'],[false,true,false]);
+});
