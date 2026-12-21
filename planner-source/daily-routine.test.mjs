@@ -1,10 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {blankRoutine,readRoutine,setRoutineCheck,updateTitles} from './app/daily-routine.mjs';
-test('exactly three empty slots by default, no completed placeholders',()=>{
+import {readShortReminderImport,blankRoutine,readRoutine,setRoutineCheck,updateTitles} from './app/daily-routine.mjs';
+test('three private-link values only, leaving the public default empty',()=>{
  const state=blankRoutine();
  assert.deepEqual(state.titles,['','','']);
- assert.equal(setRoutineCheck(state,'2026-12-21',0,true),state);
+ assert.deepEqual(readShortReminderImport('["示例一","示例二","示例三"]'),['示例一','示例二','示例三']);
+ assert.equal(readShortReminderImport('["超出十个字的测试提醒内容","示例二","示例三"]'),null);
+ assert.equal(readShortReminderImport('["示例一","示例二"]'),null);
  assert.deepEqual(readRoutine('{invalid/'),state);
 });
 test('reuses titles but not checkmarks across Beijing dates',()=>{

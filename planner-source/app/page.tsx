@@ -4,6 +4,8 @@ import GoalBoard,{type Goal} from './GoalBoard';
 import {OTHER_GOALS,goalWindow,periodLabel} from '../public/goal-periods.mjs';
 import WeatherCard from './WeatherCard';
 import DailyRoutine from './DailyRoutine';
+import {ROUTINE_IMPORT_KEY,readShortReminderImport} from './daily-routine.mjs';
+import MonthNotes from './MonthNotes';
 import {lunarDayInfo,specialDayLabels} from './calendar-days.mjs';
 import {taskOverdueLabel} from './task-overdue.mjs';
 import {TASK_TITLE_LIMIT,normalizeTitle,titleLength,splitTitleOverflow,taskChanges,canSaveTitle} from '../public/task-editor-core.mjs';
@@ -146,8 +148,12 @@ export default function Page(){
  const monthLength=Number(plus(nextMonth+'-01',-1).slice(-2));
  const count=span==='month'?Math.ceil((mondayShift(dateStart)+monthLength)/7)*7:7;
  const dates=useMemo(()=>Array.from({length:count},(_,i)=>{const date=plus(gridStart,i);return {date,label:fmt(date),info:lunarDayInfo(date)}}),[count,gridStart]);
- const from=dates[0].date,to=dates.at(-1)!.date;
+ const from=plus(dateStart,-mondayShift(dateStart));
+ const to=plus(from,Math.ceil((mondayShift(dateStart)+monthLength)/7)*7-1);
  const initialRange=useRef({from,to});
+ useEffect(()=>{
+  try{const params=new URLSearchParams(window.location.hash.slice(1));if(params.size===1&&params.has('pos-reminders')){const titles=readShortReminderImport(params.get('pos-reminders'));if(titles){window.sessionStorage.setItem(ROUTINE_IMPORT_KEY,JSON.stringify(titles));window.history.replaceState(null,'',window.location.pathname+window.location.search)}}}catch{}
+ },[]);
  useEffect(()=>{
   let valid=true;
   const load=async()=>{
@@ -201,7 +207,7 @@ export default function Page(){
  const todayLunar=useMemo(()=>lunarDayInfo(today),[today]);
  const selectedLunar=useMemo(()=>lunarDayInfo(tasksDate),[tasksDate]);
  const titles={calendar:mounted?(specialLabels[0]||fmt(today)):'日历',tasks:'任务清单',goals:'目标手账'};
- const desc={calendar:'同一张日历，看清日程和到期任务。',tasks:'照着日期往下看，知道这周和接下来一个月要做什么。',goals:'把方向留给两年，把行动留给这两个月。'};
+ const desc={calendar:'同一张日历，看清日程和到期任务。',tasks:'照着日期往下看，知道这周和接下来一个月要做什么。',goals:'安排下个月，接着做还没完成的。'};
  function close(){setTask(null);setGoal(null);setEvent(null);setAgendaOpen(false);setFault('');setDiscard(false);setComposing(false)}
  function requestClose(){if(operation.current)return;if((goal&&goalDraftChanged(goal))||task&&(task.id?Object.keys(taskChanges(task)).length>0:!!(task.title.trim()||task.note.trim()||(task.previous&&task.date)))){setDiscard(true);return}close()}
  function moveOverflow(){if(!task)return;const {head,tail}=splitTitleOverflow(task.title);if(!tail)return;setTask({...task,title:head,note:task.note?task.note+'\n\n'+tail:tail});setFault('');setToast('多出的文字已移到备注，保存前可以再检查。')}
@@ -356,6 +362,7 @@ export default function Page(){
     <div className="legend"><span><i className="e-dot"/>日历日程</span><span><i className="t-dot"/>到期任务</span></div>
 
    </section>
+   <MonthNotes month={month} today={today} family={status==='ready'?[...(calendarView.key===range?calendarView.items.filter(e=>!e.projected).map(e=>({title:e.title,dates:e.days})):[]),...tasks.map(t=>({title:t.title,dates:[t.scheduledDate||t.date]}))]:[]}/>
   </div>}
   {canSeeLayout&&view==='tasks'&&<div className="task-area">
    {tasksDate&&<div className="task-date-context"><strong>{fmt(tasksDate)}的任务</strong>{selectedLunar.lunar&&<span className="task-lunar-date">农历{selectedLunar.lunar}{selectedLunar.term?' · '+selectedLunar.term:''}</span>}<button type="button" className="textbtn" onClick={()=>{setTasksDate('');setVisibleTaskCount(TASK_PAGE_SIZE)}}>返回常用筛选</button>{dateEvents.length>0&&<button type="button" className="textbtn" aria-haspopup="dialog" onClick={()=>setAgendaOpen(true)}>日程 {dateEvents.length} 项</button>}</div>}
