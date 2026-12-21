@@ -1,4 +1,4 @@
-const CACHE_NAME = "personal-os-shell-planner-20261222-ios-layout-v1";
+const CACHE_NAME = "personal-os-shell-planner-20261222-ios27-edge-v1";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -28,7 +28,7 @@ const APP_SHELL = [
   "./planner/planner-assets/static/chunks/main-app-2dad41b8fcd43646.js",
   "./planner/planner-assets/static/chunks/polyfills-42372ed130431b0a.js",
   "./planner/planner-assets/static/chunks/webpack-7e7c1656c28c97f8.js",
-  "./planner/planner-assets/static/css/25d0a7825b1622c6.css",
+  "./planner/planner-assets/static/css/011f66ae4b438bcf.css",
 ];
 
 self.addEventListener("install", (event) => {
