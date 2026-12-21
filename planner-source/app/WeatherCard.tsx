@@ -43,12 +43,14 @@ async function publicData(url:string,signal:AbortSignal){
  return res.json();
 }
 export default function WeatherCard(){
+ const [detail,setDetail]=useState(false);
  const [place,setPlace]=useState<Place|null>(null);
  const [weather,setWeather]=useState<Weather|null>(null),[error,setError]=useState(false);
  const [attempt,retry]=useState(0),[choose,setChoose]=useState(false);
  const [query,setQuery]=useState(''),[results,setResults]=useState<Place[]>([]),[notice,setNotice]=useState('');
  const [locating,setLocating]=useState(false);
- const pickerRef=useRef<HTMLDialogElement>(null);
+ const pickerRef=useRef<HTMLDialogElement>(null),detailRef=useRef<HTMLDialogElement>(null);
+ useEffect(()=>{const d=detailRef.current;if(!d)return;if(detail&&!d.open)d.showModal();else if(!detail&&d.open)d.close()},[detail]);
  useEffect(()=>{const d=pickerRef.current;if(!d)return;if(choose&&!d.open)d.showModal();else if(!choose&&d.open)d.close()},[choose]);
  const searchController=useRef<AbortController|null>(null),locationRequest=useRef(0);
  useEffect(()=>{
@@ -118,7 +120,14 @@ export default function WeatherCard(){
  const ranges=weather?.days.flatMap(day=>day.low!==null&&day.high!==null&&day.high>=day.low?[day.low,day.high]:[])??[];
  const floor=ranges.length?Math.min(...ranges):0, span=Math.max(1,(ranges.length?Math.max(...ranges):0)-floor);
  const tone=feels===null?'neutral':feels<17?'cool':feels>=26?'warm':'mild';
- return <section className="weather-card" data-tone={tone} aria-label="今日天气">
+ return <section className="today-weather" data-tone={tone} aria-label="今日天气">
+  <button type="button" className="today-weather-open" aria-haspopup="dialog" aria-expanded={detail} onClick={()=>setDetail(true)}>
+   <span>{place?.label??'广州'}</span>
+   {weather?<strong><WeatherGlyph code={weather.code}/>{temp(weather.now)} <small>{condition(weather.code)}</small></strong>:<strong>{error?'天气暂无':'天气加载中'}</strong>}
+  </button>
+  <dialog ref={detailRef} className="weather-dialog today-weather-dialog" aria-labelledby="today-weather-title" onClose={()=>setDetail(false)}>
+  <div className="weather-card" data-tone={tone}>
+  <div className="weather-picker-head"><h2 id="today-weather-title">今日及未来三天</h2><button type="button" className="textbtn" onClick={()=>setDetail(false)}>关闭天气详情</button></div>
   <div className="weather-toolbar">
    <span className="weather-label"><span className="cal-kicker">天气</span><a className="weather-attribution" href="https://open-meteo.com/" target="_blank" rel="noreferrer" aria-label="天气来源：Open-Meteo">Open-Meteo</a></span>
    <button className="textbtn" type="button" disabled={locating} onClick={locate}>{locating?'定位中…':'我的定位'}</button>
@@ -137,6 +146,7 @@ export default function WeatherCard(){
     </li>)}
    </ul>}
   </div>
+  </div></dialog>
   <dialog ref={pickerRef} className="weather-dialog" aria-labelledby="weather-picker-title" onClose={()=>setChoose(false)} onClick={e=>{if(e.target===e.currentTarget)setChoose(false)}}><div className="weather-picker"><div className="weather-picker-head"><h2 id="weather-picker-title">选择天气城市</h2><button type="button" className="textbtn" onClick={()=>setChoose(false)}>关闭</button></div><form onSubmit={e=>{e.preventDefault();void search()}}><input aria-label="搜索天气城市" placeholder="如上海、巴黎、Tokyo" value={query} onChange={e=>setQuery(e.target.value)} maxLength={70}/><button className="subtle" type="submit">搜索</button></form>
    {notice&&<p role="status">{notice}</p>}
    <ul aria-label={results.length?'搜索结果':'常用城市'}>{(results.length?results:presets).map((p,i)=><li key={p.label+':'+i}><button className="subtle" type="button" onClick={()=>apply(p,true)}>{p.label}</button></li>)}</ul>
