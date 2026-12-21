@@ -27,3 +27,25 @@ test('writes existing mutually exclusive date fields and keeps legacy dates dist
  assert.equal(periodLabel('month:2027-01'),'2027 年 1 月');
  assert.throws(()=>goalPeriodPatch('month:2027-13'),RangeError);
 });
+
+test('one monthly plan carries unfinished goals across months without duplicating or moving records',async()=>{
+ const {planMonthlyGoals}=await import('./public/goal-periods.mjs');
+ const prior=Object.freeze({id:'prior',period:'month:2026-11',status:'Active'});
+ const current=Object.freeze({id:'current',period:'month:2026-12',status:'Thinking'});
+ const next=Object.freeze({id:'next',period:'month:2027-01',status:'Planning'});
+ const done=Object.freeze({id:'done',period:'month:2026-12',status:'Completed'});
+ const paused=Object.freeze({id:'paused',period:'month:2026-12',status:'Paused'});
+ const year=Object.freeze({id:'year',period:'year:2026',status:'Active'});
+ const timeless=Object.freeze({id:'other',period:'other'});
+ const records=Object.freeze([next,current,prior,done,paused,year,timeless,prior]);
+ const december=planMonthlyGoals(records,goalWindow('2026-12-31'));
+ assert.equal(december.next,'month:2027-01');
+ assert.deepEqual(december.monthly.map(x=>[x.goal.id,x.kind]),[['prior','carry'],['current','current'],['next','planned']]);
+ assert.deepEqual(december.other,[timeless]);
+ assert.deepEqual(december.history.map(([_,a])=>a.map(g=>g.id)),[['done','paused']]);
+ const january=planMonthlyGoals(records,goalWindow('2027-01-01'));
+ assert.equal(january.next,'month:2027-02');
+ assert.deepEqual(january.monthly.map(x=>[x.goal.id,x.kind]),[['current','carry'],['prior','carry'],['next','current']]);
+ assert.equal(january.monthly.find(x=>x.goal.id==='current').goal,current);
+ assert.equal(current.period,'month:2026-12');
+});

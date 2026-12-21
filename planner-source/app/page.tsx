@@ -55,7 +55,7 @@ const fmt=(d:string)=>dayFormatter.format(new Date(d+'T12:00:00Z'));
 const plus=(d:string,n:number)=>ymd(new Date(Date.parse(d+'T00:00:00Z')+86400000*n));
 const monthLabel=(d:string)=>Number(d.slice(0,4))+' 年 '+Number(d.slice(5,7))+' 月';
 const blankGoal=(period:string=OTHER_GOALS):Goal=>({id:'',title:'',scope:'long',next:'',period});
-const goalDraftChanged=(g:Goal)=>g.title!==(g.originalTitle??'')||(g.note??'')!==(g.originalNote??'')||g.next!==(g.originalNext??'')||Boolean(g.originalPeriod&&g.period!==g.originalPeriod);
+const goalDraftChanged=(g:Goal)=>g.title!==(g.originalTitle??'')||(g.note??'')!==(g.originalNote??'')||g.next!==(g.originalNext??'')||Boolean(g.originalPeriod&&g.period!==g.originalPeriod)||Boolean(typeof g.done==='boolean'&&g.done!==(g.status==='Completed'));
 const editTask=(t:Task):Task=>({...t,originalTitle:t.title,originalNote:t.note,originalDate:t.date});
 const blankTask=(date:string):Task=>({id:'',title:'',note:'',date,mutationKey:'planner:'+globalThis.crypto.randomUUID()});
 export default function Page(){
@@ -323,7 +323,7 @@ export default function Page(){
   <button className="rail-add" disabled={status!=='ready'} onClick={()=>setTask(blankTask(view==='calendar'?day:view==='tasks'?tasksDate:''))}><Icon name="plus" size={19}/> 记一件事 <kbd>⌘ K</kbd></button>
   <div className="rail-bottom"><div className="sandbox"><i/>个人规划空间</div><p>Google Calendar · Google Tasks</p></div>
  </aside><div className="workspace">
-  <header className="top"><div className="crumb"><span>Personal OS</span><Icon name="chevron" size={14}/><strong>{nav.find(s=>s.id===view)?.label}</strong></div><div className="top-actions"><span className="preview-tag live-badge"><i/>{status==='ready'?'已登录':'私人工作台'}</span><button className="primary" disabled={status!=='ready'} onClick={()=>view==='goals'?setGoal(blankGoal()):setTask(blankTask(view==='calendar'?day:view==='tasks'?tasksDate:''))}><Icon name="plus" size={18}/> {view==='goals'?'写个目标':'记一件事'}</button></div></header>
+  <header className="top"><div className="crumb"><span>Personal OS</span><Icon name="chevron" size={14}/><strong>{nav.find(s=>s.id===view)?.label}</strong></div><div className="top-actions"><span className="preview-tag live-badge"><i/>{status==='ready'?'已登录':'私人工作台'}</span><button className="primary" disabled={status!=='ready'} onClick={()=>view==='goals'?setGoal(blankGoal(windows.months[1])):setTask(blankTask(view==='calendar'?day:view==='tasks'?tasksDate:''))}><Icon name="plus" size={18}/> {view==='goals'?'写个目标':'记一件事'}</button></div></header>
   <main className="planner-main">
   {view==='calendar'?<section className="today-card" aria-label="今天">
    <header className="today-card-head">
@@ -366,7 +366,7 @@ export default function Page(){
    </section></div>}
   {status==='ready'&&view==='goals'&&<GoalBoard goals={goals} windows={windows} state={goalState} refresh={requestRefresh}
     onAdd={period=>setGoal(blankGoal(period))}
-    onEdit={g=>setGoal({...g,originalNote:g.note??'',originalTitle:g.title,originalNext:g.next,originalPeriod:g.period})}
+    onEdit={g=>setGoal({...g,originalNote:g.note??'',originalTitle:g.title,originalNext:g.next,originalPeriod:g.period,done:g.status==='Completed'})}
     onStep={step} linked={g=>tasks.some(t=>t.goal===g.id&&!t.done)}/>}
 
   <footer><span>Personal OS</span><span>·</span><span>北京时间 · 星标保存在当前设备</span></footer>
@@ -388,12 +388,12 @@ export default function Page(){
  <div className="form-fields">
   <label>目标名称<input required value={goal.title} onChange={e=>setGoal({...goal,title:e.target.value})} maxLength={100} readOnly={busy} placeholder="最想达成什么？"/></label>
   <label>目标归属<select disabled={busy} value={goal.period} onChange={e=>setGoal({...goal,period:e.target.value})}>
-   {!([...windows.years,...windows.months,OTHER_GOALS].includes(goal.period))&&<option value={goal.period}>{periodLabel(goal.period)}（原归属）</option>}
-   <optgroup label="年度目标">{windows.years.map(p=><option key={p} value={p}>{periodLabel(p)}</option>)}</optgroup>
+   {!([...windows.months,OTHER_GOALS].includes(goal.period))&&<option value={goal.period}>{periodLabel(goal.period)}（原归属）</option>}
    <optgroup label="月度目标">{windows.months.map(p=><option key={p} value={p}>{periodLabel(p)}</option>)}</optgroup>
    <option value={OTHER_GOALS}>其他目标（不限时间）</option>
   </select></label>
-  <label>目标正文<textarea id="goal-body" rows={3} value={goal.note??''} readOnly={busy} onChange={e=>setGoal({...goal,note:e.target.value})} placeholder="写下做到什么样算达成（可留空）。"/></label>
+  {goal.id&&goal.period.startsWith('month:')&&<label className="goal-completion-toggle"><input type="checkbox" checked={goal.done===true} disabled={busy} onChange={e=>setGoal({...goal,done:e.target.checked})}/> 已完成</label>}
+ <label>目标正文<textarea id="goal-body" rows={3} value={goal.note??''} readOnly={busy} onChange={e=>setGoal({...goal,note:e.target.value})} placeholder="写下做到什么样算达成（可留空）。"/></label>
   <label>想做的下一步（可留空）<input value={goal.next} onChange={e=>setGoal({...goal,next:e.target.value})} maxLength={120} readOnly={busy}/></label>
  </div>{fault&&<p className="form-fault" role="alert">{fault}</p>}
  <div className="task-editor-actions">{discard?<div className="discard-box" role="alert"><strong>改动还没保存。</strong><div><button type="button" className="subtle" onClick={()=>setDiscard(false)}>继续编辑</button><button type="button" className="subtle" onClick={close}>放弃改动</button></div></div>:<button type="submit" className="primary wide" disabled={busy||!goal.title.trim()}>{busy?'正在保存…':'保存目标'}</button>}</div></form>:
