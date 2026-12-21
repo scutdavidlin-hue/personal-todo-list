@@ -1,3 +1,4 @@
+import { ownerAccess } from "../_shared/personal-owner-gate.js";
 import { runTaskConversation, TaskConversationError } from "../_shared/task-conversation-runtime.js";
 import { taskConversationCreatePayload } from "../_shared/task-conversation-adapter.js";
 import {
@@ -52,6 +53,8 @@ async function authenticatedUser(request: Request) {
   });
   const user = await parseJson(response);
   if (!response.ok || !user?.id) throw new ApiError("登录已过期，请重新登录", 401, "AUTH_REQUIRED");
+  const gate = ownerAccess(user.id, Deno.env.get("OWNER_USER_ID"));
+  if (gate) throw new ApiError(gate.status === 503 ? "Personal OS 单账号校验尚未配置" : "仅原 Personal OS 账号可进入", gate.status, gate.code);
   return user as Record<string, unknown>;
 }
 

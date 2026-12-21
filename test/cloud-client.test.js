@@ -272,3 +272,49 @@ test("conversation history requests are scoped to the encoded current task", asy
   assert.equal(requested.searchParams.get('task_id'), 'task/a?owner=other');
   assert.equal(requested.searchParams.has('owner'), false);
 });
+
+test("returning planner shares one session refresh across concurrent reads", async () => {
+  const store = sessionStorage();
+  const key = "task-sync-auth-session-v1";
+  store.setItem(key, JSON.stringify({ access_token:"expired", refresh_token:"old", expires_at:1 }));
+  let refreshes = 0, reads = 0;
+  let release;
+  const hold = new Promise(resolve => { release = resolve; });
+  const api = async (url, init) => {
+    if (url.includes("grant_type=refresh_token")) {
+      refreshes++;
+      await hold;
+      return response({ access_token:"new",refresh_token:"rotated" });
+    }
+    assert.equal(init.headers.Authorization, "Bearer new");
+    reads++;
+    return response({id:"existing-owner"});
+  };
+  const a = new TaskCloudClient(config, { storage:store, fetch:api });
+  const b = new TaskCloudClient(config, { storage:store, fetch:api });
+  const pending = Promise.all([a.getUser(),b.authenticatedRequest("/test/read")]);
+  release();
+  assert.equal((await pending)[0].id,"existing-owner");
+  assert.equal(refreshes,1);
+  assert.equal(reads,2);
+  assert.equal(a.session().refresh_token,"rotated");
+});
+
+test("a refresh in flight does not restore a locally signed-out session", async () => {
+  const store = sessionStorage();
+  let release;
+  const hold = new Promise(resolve => { release = resolve; });
+  const a = new TaskCloudClient(config, {
+    storage:store,
+    fetch:async url => {
+      if (url.includes("/logout")) return response({});
+      await hold;
+      return response({ access_token:"new",refresh_token:"rotated" });
+    },
+  });
+  const pending = a.refreshSession();
+  await a.signOut();
+  release();
+  assert.equal(await pending,null);
+  assert.equal(a.session(),null);
+});

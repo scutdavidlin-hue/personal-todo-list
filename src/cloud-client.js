@@ -9,6 +9,7 @@ import { cleanGoalWrite, normalizeGoal } from "./goals.js";
 export const GOOGLE_TASKS_SCOPE = "https://www.googleapis.com/auth/tasks";
 export const GOOGLE_CALENDAR_EVENTS_SCOPE = "https://www.googleapis.com/auth/calendar.events";
 
+const activeSessionRefreshes = new WeakMap();
 const SESSION_KEY = "task-sync-auth-session-v1";
 const GOOGLE_OAUTH_TRANSIENT_KEY = "task-sync-google-oauth-transient-v1";
 const PLANNING_CACHE_KEY_PREFIX = "personal-os-planning-cache-v1";
@@ -148,6 +149,16 @@ export class TaskCloudClient {
   async refreshSession() {
     const current = this.session();
     if (!current?.refresh_token) return null;
+    const active = activeSessionRefreshes.get(this.storage);
+    if (active?.url === this.url && active.refreshToken === current.refresh_token) return active.promise;
+    const attempt = { url: this.url, refreshToken: current.refresh_token, promise: this.exchangeRefreshToken(current) };
+    activeSessionRefreshes.set(this.storage, attempt);
+    try { return await attempt.promise; }
+    finally { if (activeSessionRefreshes.get(this.storage) === attempt) activeSessionRefreshes.delete(this.storage); }
+  }
+
+  async exchangeRefreshToken(current) {
+    const isCurrent = () => this.session()?.refresh_token === current.refresh_token;
     try {
       const refreshed = await this.rawRequest(`${this.url}/auth/v1/token?grant_type=refresh_token`, {
         method: "POST",
@@ -161,9 +172,11 @@ export class TaskCloudClient {
         token_type: refreshed.token_type || "bearer",
         user: refreshed.user || current.user,
       };
+      if (!isCurrent()) return this.session();
       this.saveSession(session);
       return session;
     } catch (error) {
+      if (!isCurrent()) return this.session();
       if (error.status === 400 || error.status === 401) this.saveSession(null);
       throw error;
     }
@@ -193,7 +206,8 @@ export class TaskCloudClient {
       });
     } catch (error) {
       if (retry && error.status === 401 && error.code !== "GOOGLE_REAUTH_REQUIRED") {
-        await this.refreshSession();
+        // Another read may already have refreshed this token.
+        if (this.session()?.access_token === token) await this.refreshSession();
         return this.authenticatedRequest(path, init, { retry: false });
       }
       throw error;
@@ -205,7 +219,9 @@ export class TaskCloudClient {
     if (!token) return null;
     try {
       const user = await this.authenticatedRequest("/auth/v1/user", { method: "GET" });
-      this.saveSession({ ...this.session(), user });
+      const latest = this.session();
+      if (!latest?.access_token || (latest.access_token !== token && latest.user?.id !== user?.id)) return null;
+      this.saveSession({ ...latest, user });
       return user;
     } catch (error) {
       if (error.status === 401) return null;
