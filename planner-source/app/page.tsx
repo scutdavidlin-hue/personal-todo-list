@@ -66,7 +66,7 @@ const blankTask=(date:string):Task=>({id:'',title:'',note:'',date,mutationKey:'p
 export default function Page(){
  const [tasks,setTasks]=useState<Task[]>([]),[goals,setGoals]=useState<Goal[]>([]),[calendarView,setCalendarView]=useState<{key:string,items:Entry[]}>({key:'',items:[]}),[view,setView]=useState<View>('calendar');
  const [today,setToday]=useState(todayISO),[month,setMonth]=useState(()=>todayISO().slice(0,7)),[day,setDay]=useState(todayISO),[span,setSpan]=useState<'week'|'month'>('month');
- const [filter,setFilter]=useState<'month'|'week'|'star'|'done'|'unscheduled'>('month'),[task,setTask]=useState<Task|null>(null),[goal,setGoal]=useState<Goal|null>(null),[event,setEvent]=useState<Entry|null>(null),[toast,setToast]=useState('');
+ const [filter,setFilter]=useState<'all'|'star'|'done'|'unscheduled'>('all'),[task,setTask]=useState<Task|null>(null),[goal,setGoal]=useState<Goal|null>(null),[event,setEvent]=useState<Entry|null>(null),[toast,setToast]=useState('');
  const [status,setStatus]=useState<'checking'|'login'|'ready'|'error'>('checking'),[refreshTick,setRefreshTick]=useState(0),[taskState,setTaskState]=useState(''),[calState,setCalState]=useState(''),[goalState,setGoalState]=useState(''),[busy,setBusy]=useState(false),[fault,setFault]=useState(''),[discard,setDiscard]=useState(false),[composing,setComposing]=useState(false);
  const [mounted,setMounted]=useState(false);
  const [tasksDate,setTasksDate]=useState(''),[todaySpecialEvents,setTodaySpecialEvents]=useState<{date:string,titles:string[]}>({date:'',titles:[]});
@@ -219,10 +219,9 @@ export default function Page(){
  const filteredTasks=useMemo(()=>{
   if(tasksDate)return tasks.filter(t=>(t.scheduledDate||t.date)===tasksDate);
   if(showingCompleted)return orderCompletedTasks(tasks);
-  const limit=plus(today,filter==='week'?6:29);
-  return tasks.filter(t=>!t.done&&(filter==='star'?t.star:filter==='unscheduled'?!t.date:!!t.date&&t.date<=limit))
+  return tasks.filter(t=>!t.done&&(filter==='star'?t.star:filter==='unscheduled'?!t.date:true))
    .sort((a,b)=>a.date===b.date?0:!a.date?1:!b.date?-1:a.date<b.date?-1:1);
- },[tasks,filter,today,tasksDate,showingCompleted]);
+ },[tasks,filter,tasksDate,showingCompleted]);
  const taskGroups=useMemo(()=>byDay(filteredTasks.slice(0,visibleTaskCount),t=>[showingCompleted?t.completedDate||'':tasksDate||t.date]),[filteredTasks,visibleTaskCount,tasksDate,showingCompleted]);
  const groups=Array.from(taskGroups.keys());
  const todayLunar=useMemo(()=>lunarDayInfo(today),[today]);
@@ -389,7 +388,7 @@ export default function Page(){
   </div>}
   {canSeeLayout&&view==='tasks'&&<div className="task-area">
    {tasksDate&&<div className="task-date-context"><strong>{fmt(tasksDate)}的任务</strong>{selectedLunar.lunar&&<span className="task-lunar-date">农历{selectedLunar.lunar}{selectedLunar.term?' · '+selectedLunar.term:''}</span>}<button type="button" className="textbtn" onClick={()=>{setTasksDate('');setVisibleTaskCount(TASK_PAGE_SIZE)}}>返回常用筛选</button>{dateEvents.length>0&&<button type="button" className="textbtn" aria-haspopup="dialog" onClick={()=>setAgendaOpen(true)}>日程 {dateEvents.length} 项</button>}</div>}
-   <div className="task-filters" aria-label="任务筛选">{([['month','接下来 30 天'],['week','接下来 7 天'],['star','星标'],['unscheduled','未定日期'],['done','已完成']] as const).map(([k,l])=><button key={k} aria-pressed={!tasksDate&&filter===k} onClick={()=>{if(tasksDate||filter!==k){setTasksDate('');setVisibleTaskCount(TASK_PAGE_SIZE);setFilter(k)}}}>{l}</button>)}</div>
+   <div className="task-filters" aria-label="任务筛选">{([['all','全部待办'],['star','星标'],['unscheduled','未定日期'],['done','已完成']] as const).map(([k,l])=><button key={k} aria-pressed={!tasksDate&&filter===k} onClick={()=>{if(tasksDate||filter!==k){setTasksDate('');setVisibleTaskCount(TASK_PAGE_SIZE);setFilter(k)}}}>{l}</button>)}</div>
    <section className="list-panel chrono" aria-label="按日期排列的任务">
     {groups.length?groups.map(d=><div key={d} className="date-group"><h2>{d===today?(showingCompleted?'今天完成':'今天'):d?fmt(d):showingCompleted?'完成时间未记录':'未定日期'}{d===today&&<small>北京时间</small>}</h2>{taskGroups.get(d)?.map(taskRow)}</div>):<div className="empty"><Icon name="today" size={25}/><strong>{!hasTasks.current?(taskState.includes('未能')?'暂未读到任务':'正在同步任务…'):'这里还没有任务'}</strong>{hasTasks.current&&<span>{tasksDate?'这一天还没有任务。':'新记录随时能放进来。'}</span>}</div>}
     {filteredTasks.length>visibleTaskCount&&<button className="textbtn task-show-more" onClick={()=>setVisibleTaskCount(n=>n+TASK_PAGE_SIZE)}>显示更多任务（剩 {filteredTasks.length-visibleTaskCount} 条）</button>}
