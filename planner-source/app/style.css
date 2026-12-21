@@ -458,8 +458,12 @@ body,.shell,.workspace{background-color:#f5edd9;color:#263c35}
  .shell .goal-grid:has(>.empty-goals:only-child){align-content:center}
  .shell .toast{bottom:calc(68px + env(safe-area-inset-bottom,0px))}
 }
+/* iOS Home Screen's status bar samples the document's top fixed/sticky
+   surface. A merely opaque relative header doesn't stop its edge blur. */
 @media(max-width:680px) and (display-mode:standalone){
  html,body{background:#fffdf1;overscroll-behavior:none}
+ .shell{overflow:clip}
+ .shell .workspace .top{position:sticky;top:0;z-index:1;background-color:#fffdf1}
 }
 @media(max-width:680px) and (min-height:790px){
  .view-calendar .month-notes p{font-size:12px;line-height:1.55}
