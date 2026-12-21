@@ -45,3 +45,27 @@ export function groupGoals(goals,window) {
  }
  return {buckets,history:[...history].sort(([a],[b])=>b.split(':')[1].localeCompare(a.split(':')[1])||a.localeCompare(b))};
 }
+
+// Monthly carry-forward is a view of the original goal, not a database write.
+export function planMonthlyGoals(goals, window) {
+ const [current,next]=window.months;
+ const monthly=[], other=[], history=new Map(), seen=new Set();
+ const inactive=new Set(['Completed','Dropped','Archived','Paused']);
+ const addHistory=(period,goal)=>{
+  if(!history.has(period))history.set(period,[]);
+  history.get(period).push(goal);
+ };
+ for(const goal of goals){
+  const period=goal.period||OTHER_GOALS;
+  if(period.startsWith('year:'))continue;
+  if(goal.id&&seen.has(goal.id))continue;
+  if(goal.id)seen.add(goal.id);
+  if(period===OTHER_GOALS){other.push(goal);continue;}
+  if(period.startsWith('month:')&&monthPattern.test(period.slice(6))&&period<=next&&!inactive.has(goal.status)){
+   monthly.push({goal,kind:period===next?'planned':period===current?'current':'carry'});
+  }else addHistory(period,goal);
+ }
+ const priority={carry:0,current:1,planned:2};
+ monthly.sort((a,b)=>priority[a.kind]-priority[b.kind]);
+ return {current,next,monthly,other,history:[...history].sort(([a],[b])=>(b.split(':')[1]||b).localeCompare(a.split(':')[1]||a)||a.localeCompare(b))};
+}

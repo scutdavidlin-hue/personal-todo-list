@@ -396,3 +396,27 @@ body,.shell,.workspace{background-color:#f5edd9;color:#263c35}
 @media(max-width:380px) and (max-height:620px){
  .view-calendar .sync-strip[data-settled="true"]{display:none}
 }
+
+.goal-origin{display:inline-block;font-size:.72rem;color:#53665c;margin:.15rem 0 .3rem}
+.goal-family .goal-slot-top{align-items:center;gap:.6rem;flex-wrap:wrap;margin-bottom:.65rem}
+.goal-family .goal-slot-top p{margin:.2rem 0 0}
+.task-editor-form .goal-completion-toggle{display:flex;align-items:center;gap:.55rem}
+.task-editor-form .goal-completion-toggle input{width:1.25rem;min-height:0;height:1.25rem;flex-shrink:0}
+
+.month-notes{width:100%;min-width:0;box-sizing:border-box;background:#faf3e1;border:1px solid #d2c5a7;border-radius:12px 15px 12px 13px;padding:7px 10px 8px;color:#29473e}
+.calendar-layout:has(>.month-notes){display:grid;grid-template-columns:minmax(0,1fr);gap:7px}
+.calendar-layout[hidden]:has(>.month-notes){display:none}
+.month-notes header{display:flex;align-items:center;justify-content:space-between;gap:7px;margin-bottom:4px}
+.month-notes h2{font-size:13px;line-height:1.24;margin:0;color:#2c473c}
+.month-notes header span,.month-notes small{color:#5b694e;font-size:10px}
+.month-notes ul{list-style:none;padding:0;margin:0}
+.month-notes .term-notes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.term-notes li{min-width:0;padding:4px 5px 3px;border-top:1px solid #dfd5ba}
+.term-notes li div,.family-notes li{display:flex;align-items:baseline;gap:5px;flex-wrap:wrap}
+.month-notes time{color:#5e694f;font-size:10px;white-space:nowrap}
+.month-notes strong{font-size:11px;color:#2c473c}
+.month-notes p{font-size:11px;line-height:1.38;margin:3px 0 0;color:#4f5f4e}
+.family-notes li{padding:2px 0}
+.month-notes summary{font-size:11px;color:#345f50;min-height:32px;align-content:center}
+@media(max-width:380px) and (max-height:700px){.month-notes{padding:6px 7px}.month-notes p{font-size:10px;line-height:1.28}}
+.routine-import{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11px}.routine-import .textbtn{min-height:36px}

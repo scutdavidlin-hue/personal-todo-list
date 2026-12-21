@@ -47,7 +47,7 @@ holdSchedule=null;
 
 const day=await b.calendar('2026-12-14','2026-12-16');
 assert.deepEqual(day.items[0].days,['2026-12-14']);assert.equal(day.items[0].time,'09:30');
-assert.deepEqual(await b.goals(),[{id:'goal-1',title:'Fixture goal',scope:'long',note:'Synthetic memo',next:'Synthetic next step',period:'other'}]);
+assert.deepEqual(await b.goals(),[{id:'goal-1',title:'Fixture goal',scope:'long',note:'Synthetic memo',next:'Synthetic next step',period:'other',status:'Thinking'}]);
 b.star('task-1',true);assert.equal((await b.tasks())[0].star,true);
 const linkedSaved=await b.saveTask({id:'',title:'New synthetic task',date:'2026-12-16',note:'memo',goal:'goal-1',mutationKey:'synthetic-unique-key'});
 assert.deepEqual(linkedSaved,{linked:true,confirmedCreate:'task-1'});
@@ -86,3 +86,7 @@ assert.deepEqual(Object.fromEntries(Object.entries(sent.at(-1).body).filter(([k]
 b.login();assert.equal(new URL(authURL).searchParams.get('redirect_to'),'https://example.test/personal-todo-list/index.html');
 assert.equal(sessionStorage.getItem('personal-os-planner-return-v1'),'1');
 console.log('PASS: unchanged Google client, signed-out gate, live route contracts, synthetic Tasks & Calendar, goal store, due preservation, OAuth return');
+const marked=await b.saveGoal({id:'goal-1',title:'Monthly progress',period:'month:2027-01',originalPeriod:'month:2027-01',scope:'long',next:'',done:true,status:'Active'});
+assert.equal(marked.status,'Completed');
+assert.equal(sent.at(-1).body.status,'Completed');
+assert(!('target_month' in sent.at(-1).body));
