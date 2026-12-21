@@ -8,6 +8,7 @@ import DailyRoutine from './DailyRoutine';
 import {ROUTINE_IMPORT_KEY,readShortReminderImport} from './daily-routine.mjs';
 import MonthNotes from './MonthNotes';
 import {lunarDayInfo,specialDayLabels} from './calendar-days.mjs';
+import {completionFields,orderCompletedTasks} from './completed-task-order.mjs';
 import {taskOverdueLabel} from './task-overdue.mjs';
 import {TASK_TITLE_LIMIT,normalizeTitle,titleLength,splitTitleOverflow,taskChanges,canSaveTitle} from '../public/task-editor-core.mjs';
 
@@ -37,7 +38,7 @@ const drawings:Record<IconName,React.ReactNode> = {
  edit:<path d="m5 15-1 5 5-1L20 8l-4-4Zm9-9 4 4"/>,
 };
 function Icon({name,size=21}:{name:IconName,size?:number}) {return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{drawings[name]}</svg>}
-type Task={id:string,title:string,note:string,date:string,time?:string,scheduledDate?:string,projection?:string,originalTitle?:string,originalNote?:string,originalDate?:string,mutationKey?:string,star?:boolean,done?:boolean,goal?:string,followUpOf?:string,previous?:Previous|null,completedDate?:string};
+type Task={id:string,title:string,note:string,date:string,time?:string,scheduledDate?:string,projection?:string,originalTitle?:string,originalNote?:string,originalDate?:string,mutationKey?:string,star?:boolean,done?:boolean,goal?:string,followUpOf?:string,previous?:Previous|null,completedAt?:string,completedDate?:string};
 type Entry={id:string,title:string,days:string[],time:string,length:string,projected:boolean};
 type CalendarResult={items:Entry[],partial:boolean};
 type CalendarCache={tick:number,returnedAt:number,data?:CalendarResult,pending?:Promise<CalendarResult>};
@@ -214,13 +215,15 @@ export default function Page(){
   return()=>{valid=false};
  },[status,from,to,range,refreshTick]);
  const specialLabels=useMemo(()=>specialDayLabels(today,[...(todaySpecialEvents.date===today?todaySpecialEvents.titles:[]),...tasks.filter(t=>(t.scheduledDate||t.date)===today).map(t=>t.title)]),[today,todaySpecialEvents,tasks]);
+ const showingCompleted=!tasksDate&&filter==='done';
  const filteredTasks=useMemo(()=>{
   if(tasksDate)return tasks.filter(t=>(t.scheduledDate||t.date)===tasksDate);
+  if(showingCompleted)return orderCompletedTasks(tasks);
   const limit=plus(today,filter==='week'?6:29);
-  return tasks.filter(t=>filter==='done'?t.done:!t.done&&(filter==='star'?t.star:filter==='unscheduled'?!t.date:!!t.date&&t.date<=limit))
+  return tasks.filter(t=>!t.done&&(filter==='star'?t.star:filter==='unscheduled'?!t.date:!!t.date&&t.date<=limit))
    .sort((a,b)=>a.date===b.date?0:!a.date?1:!b.date?-1:a.date<b.date?-1:1);
- },[tasks,filter,today,tasksDate]);
- const taskGroups=useMemo(()=>byDay(filteredTasks.slice(0,visibleTaskCount),t=>[tasksDate||t.date]),[filteredTasks,visibleTaskCount,tasksDate]);
+ },[tasks,filter,today,tasksDate,showingCompleted]);
+ const taskGroups=useMemo(()=>byDay(filteredTasks.slice(0,visibleTaskCount),t=>[showingCompleted?t.completedDate||'':tasksDate||t.date]),[filteredTasks,visibleTaskCount,tasksDate,showingCompleted]);
  const groups=Array.from(taskGroups.keys());
  const todayLunar=useMemo(()=>lunarDayInfo(today),[today]);
  const selectedLunar=useMemo(()=>lunarDayInfo(tasksDate),[tasksDate]);
@@ -324,15 +327,16 @@ export default function Page(){
    setPendingToggle({id:t.id,done});
    void operate(async c=>{
     try {
-     const r=await c.complete(t.id,done) as {success?:boolean,partial?:boolean,receipt?:{task_save_status?:string},projection?:{success?:boolean,sync_required?:boolean},task?:{id?:string,status?:string}};
+     const r=await c.complete(t.id,done) as {success?:boolean,partial?:boolean,receipt?:{task_save_status?:string},projection?:{success?:boolean,sync_required?:boolean},task?:{id?:string,status?:string,completedAt?:string,completed_at?:string}};
      if(!r?.task||r.task.id!==t.id||r.task.status!==(done?'completed':'open')||r.receipt?.task_save_status!=='verified'){
       throw new Error('任务状态尚未确认，请刷新核对。');
      }
      const partial=r.partial===true||r.success===false||r.projection?.success===false||r.projection?.sync_required===true;
      if(!partial&&r.success!==true)throw new Error('任务状态尚未确认，请刷新核对。');
-     const completedDate=done?todayISO():'';
-     setTasks(rows=>rows.map(row=>row.id===t.id?{...row,done,completedDate}:row));
-     if(done&&!partial)setJustDone({...t,done,completedDate});else if(justDone?.id===t.id)setJustDone(null);
+     const completed=done?completionFields(r.task.completedAt??r.task.completed_at):{};
+     const completion={completedAt:completed.completedAt,completedDate:completed.completedDate};
+     setTasks(rows=>rows.map(row=>row.id===t.id?{...row,done,...completion}:row));
+     if(done&&!partial)setJustDone({...t,done,...completion});else if(justDone?.id===t.id)setJustDone(null);
      return partial?(done?'任务已完成，日历待同步':'任务已恢复，日历待同步'):(done?'已在 Google Tasks 标记完成':'已恢复待办');
     } finally {setPendingToggle(null)}
    },false);
@@ -387,7 +391,7 @@ export default function Page(){
    {tasksDate&&<div className="task-date-context"><strong>{fmt(tasksDate)}的任务</strong>{selectedLunar.lunar&&<span className="task-lunar-date">农历{selectedLunar.lunar}{selectedLunar.term?' · '+selectedLunar.term:''}</span>}<button type="button" className="textbtn" onClick={()=>{setTasksDate('');setVisibleTaskCount(TASK_PAGE_SIZE)}}>返回常用筛选</button>{dateEvents.length>0&&<button type="button" className="textbtn" aria-haspopup="dialog" onClick={()=>setAgendaOpen(true)}>日程 {dateEvents.length} 项</button>}</div>}
    <div className="task-filters" aria-label="任务筛选">{([['month','接下来 30 天'],['week','接下来 7 天'],['star','星标'],['unscheduled','未定日期'],['done','已完成']] as const).map(([k,l])=><button key={k} aria-pressed={!tasksDate&&filter===k} onClick={()=>{if(tasksDate||filter!==k){setTasksDate('');setVisibleTaskCount(TASK_PAGE_SIZE);setFilter(k)}}}>{l}</button>)}</div>
    <section className="list-panel chrono" aria-label="按日期排列的任务">
-    {groups.length?groups.map(d=><div key={d} className="date-group"><h2>{d===today?'今天':d?fmt(d):'未定日期'}{d===today&&<small>北京时间</small>}</h2>{taskGroups.get(d)?.map(taskRow)}</div>):<div className="empty"><Icon name="today" size={25}/><strong>{!hasTasks.current?(taskState.includes('未能')?'暂未读到任务':'正在同步任务…'):'这里还没有任务'}</strong>{hasTasks.current&&<span>{tasksDate?'这一天还没有任务。':'新记录随时能放进来。'}</span>}</div>}
+    {groups.length?groups.map(d=><div key={d} className="date-group"><h2>{d===today?(showingCompleted?'今天完成':'今天'):d?fmt(d):showingCompleted?'完成时间未记录':'未定日期'}{d===today&&<small>北京时间</small>}</h2>{taskGroups.get(d)?.map(taskRow)}</div>):<div className="empty"><Icon name="today" size={25}/><strong>{!hasTasks.current?(taskState.includes('未能')?'暂未读到任务':'正在同步任务…'):'这里还没有任务'}</strong>{hasTasks.current&&<span>{tasksDate?'这一天还没有任务。':'新记录随时能放进来。'}</span>}</div>}
     {filteredTasks.length>visibleTaskCount&&<button className="textbtn task-show-more" onClick={()=>setVisibleTaskCount(n=>n+TASK_PAGE_SIZE)}>显示更多任务（剩 {filteredTasks.length-visibleTaskCount} 条）</button>}
    </section></div>}
   {status==='ready'&&view==='goals'&&<div className="plan-grid goal-grid">

@@ -76,9 +76,10 @@ export function createPlannerBridge(){
   const goalsByTask=new Map(links.slice().reverse().map(l=>[l.google_task_id,l.goal_plan_id]));
   return rows.filter(t=>t.status!=='cancelled').map(t=>{
    const parsed=splitFollowUpNote(t.notes), meta=schedule.get(t.id);
+   const completedAt=t.done&&(t.completedAt||t.completed_at)||'';
    return {
    id:t.id,title:t.title,note:parsed.previous?parsed.note:(t.notes||''),previous:parsed.previous,
-   followUpOf:meta?.follow_up_of||parsed.previous?.id,completedDate:t.completedAt?shanghaiTime(t.completedAt).slice(0,10):'',
+   followUpOf:meta?.follow_up_of||parsed.previous?.id,completedAt,completedDate:completedAt&&Number.isFinite(Date.parse(completedAt))?shanghaiTime(completedAt).slice(0,10):'',
    date:date(t.dueDate||t.date),scheduledDate:date(schedule.get(t.id)?.scheduled_date),
    time:schedule.get(t.id)?.scheduled_start?.slice(0,5)||t.time,projection:schedule.get(t.id)?.calendar_event_id||'',
    done:t.done,star:Object.hasOwn(star,t.id)?star[t.id]:t.priority==='high',goal:goalsByTask.get(t.id)||undefined
