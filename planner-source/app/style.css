@@ -281,3 +281,118 @@ body,.shell,.workspace{background-color:#f5edd9;color:#263c35}
 .task-filters button.selected,.task-filters button[aria-pressed=true]{background:#dbe8d7;color:#263c35}
 .task-link .task-overdue{background:#f7ded1;color:#872e24}
 :where(button,a,input,textarea,select):focus-visible{outline:2px solid #a46124;outline-offset:2px}
+
+/* Secondary calendar labels fit inside the existing day cells. */
+.calendar-grid.dates button{min-width:0;gap:2px;line-height:1.06}
+.date-lunar{max-width:100%;white-space:nowrap;color:#42574b;font-size:11px;line-height:1.1;font-weight:500}
+.date-lunar.solar-term{color:#76551f;font-weight:750}
+.task-lunar-date{font-size:12px;color:#42574b}
+@media(max-width:680px){
+ .view-calendar .dates button{padding-block:2px;gap:1px}
+ .view-calendar .date-lunar{font-size:10px}
+ .view-calendar .date-tags{height:4px}
+ .view-calendar .date-tags i{width:4px;height:4px}
+}
+
+/* Weather in the same calendar slot: current conditions left, next three days right. */
+.weather-card:has(.weather-split){display:flex;flex-direction:column;gap:0}
+.weather-toolbar{display:flex;align-items:center;gap:7px;min-width:0}
+.weather-toolbar .weather-label{flex:1;gap:3px 6px}
+.weather-toolbar .textbtn{min-height:36px;padding-inline:5px;white-space:nowrap}
+.weather-toolbar .weather-place{max-width:34%;overflow:hidden;text-overflow:ellipsis}
+.weather-split{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);align-items:center;flex:1;min-width:0;gap:8px}
+.weather-current{min-width:0;color:var(--tint-ink);font-size:12px}
+.weather-temperature{display:flex;align-items:center;gap:4px}
+.weather-temperature strong{color:#243d37;font-size:clamp(29px,8vw,42px);font-weight:650;line-height:1;font-variant-numeric:tabular-nums}
+.weather-temperature .weather-glyph{width:27px;height:27px}
+.weather-feels{display:block;margin-top:2px;font-size:12px;line-height:1}
+.weather-forecast{margin:0;padding:0 0 0 8px;list-style:none;border-left:1px solid #4558402e;color:#2f463d;font-size:11px;font-variant-numeric:tabular-nums}
+.weather-forecast-row{display:grid;grid-template-columns:2.1em 16px 2.5em minmax(7px,1fr) 2.5em;gap:3px;align-items:center;height:17px;white-space:nowrap;text-align:right}
+.weather-forecast-row>span:first-child{text-align:left}
+.weather-forecast-row+li{border-top:1px solid #45584018}
+.weather-forecast-row .weather-glyph{display:block;width:16px;height:16px}
+.weather-low{color:#52665c}
+.weather-range{position:relative;height:3px;border-radius:4px;background:#52665c20}
+.weather-range i{position:absolute;top:0;height:100%;min-width:1px;border-radius:inherit;background:linear-gradient(90deg,#8fab9c,#c3a063)}
+@media(max-width:680px) and (min-height:650px){
+ .weather-temperature strong{font-size:clamp(37px,calc(8dvh - 14px),55px)}
+ .weather-temperature .weather-glyph{width:34px;height:34px}
+ .weather-feels{margin-top:4px;font-size:13px}
+ .weather-forecast{font-size:12px}
+ .weather-forecast-row{height:clamp(22px,calc(5dvh - 10px),34px);grid-template-columns:2.1em 20px 2.5em minmax(7px,1fr) 2.5em}
+ .weather-forecast-row .weather-glyph{width:20px;height:20px}
+}
+
+/* Rolling goal notebook: two visible time slots, past pages kept folded. */
+.goal-book{display:grid;gap:14px;margin-top:4px;color:#263c35}
+.goal-family{--goal-ink:#405e50;--goal-wash:#f1f3e7;--goal-edge:#c3cbb2}
+.goal-family.yearly{--goal-ink:#6c522e;--goal-wash:#fbf1dc;--goal-edge:#d7c59e}
+.goal-family.timeless{--goal-ink:#5d5371;--goal-wash:#f1edf4;--goal-edge:#d1c5d8}
+.goal-family>h2{margin:0;color:var(--goal-ink);font-size:19px}
+.goal-family>p{margin:3px 0 8px;color:#536557;font-size:12px}
+.goal-slots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.goal-slot,.goal-history{min-width:0;padding:10px 12px;border:1px solid var(--goal-edge,#cbbfa6);border-radius:15px 12px 13px 11px;background:var(--goal-wash,#fffaf0)}
+.goal-slot-top{display:flex;align-items:center;justify-content:space-between;gap:4px}
+.goal-slot-top>div{min-width:0}
+.goal-relative{font-size:11px;color:var(--goal-ink)}
+.goal-slot h3,.goal-history h3{margin:1px 0 0;font-size:16px;line-height:1.25}
+.goal-add,.goal-open,.goal-next{min-height:44px;min-width:44px;color:var(--goal-ink,#405e50);font:inherit}
+.goal-add{border:0;background:transparent;padding:0 3px;font-weight:650;white-space:nowrap;font-size:12px}
+.goal-slot-empty{margin:4px 0 0;font-size:12px;color:#536557}
+.goal-pages{list-style:none;margin:5px 0 0;padding:0}
+.goal-page{padding:2px 0 7px;border-top:1px solid #45584028;min-width:0}
+.goal-open{display:flex;justify-content:space-between;align-items:center;gap:4px;width:100%;text-align:left;padding:0;border:0;background:transparent;overflow-wrap:anywhere}
+.goal-open strong{min-width:0}
+.goal-page .goal-note{margin:0 0 4px;font-size:13px;line-height:1.5;overflow-wrap:anywhere;white-space:pre-wrap}
+.goal-next{border:1px solid #4558402e;border-radius:8px;padding:4px 7px;background:#fffaf0;display:flex;flex-direction:column;align-items:flex-start;text-align:left;width:100%;overflow-wrap:anywhere;font-size:12px}
+.goal-next span:first-child{font-weight:680}
+.goal-history summary{min-height:44px;cursor:pointer;align-content:center;color:#405e50}
+.goal-history-group{margin:8px 0 0}
+.goal-book button:focus-visible,.goal-book summary:focus-visible{outline:2px solid #335f52;outline-offset:2px}
+@media(max-width:370px){
+ .goal-slot{padding:7px 8px}
+ .goal-slot-top{align-items:flex-start;flex-direction:column;gap:0}
+ .goal-slot h3{font-size:15px}
+}
+
+/* Today: date and weather on one ribbon, the daily three directly below. */
+.today-card{width:100%;min-width:0;border:1px solid #cbbfa6;border-radius:15px 12px 14px 11px;overflow:clip;background:#fffaf0}
+.today-card-head{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;padding:9px 12px;background:#25463e;color:#fff8df}
+.today-year,.today-lunar{margin:1px 0;font-size:11px;line-height:1.2;color:#eee3c3}
+.today-card h1{margin:1px 0;font-size:clamp(21px,5vw,34px);line-height:1.12;color:inherit}
+.today-weather{min-width:0}
+.today-weather-open{display:grid;justify-items:end;padding:0 0 0 6px;background:none;border:0;color:inherit;min-height:44px;min-width:74px;max-width:125px;text-align:right}
+.today-weather-open>span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:#eee3c3}
+.today-weather-open strong{display:flex;align-items:center;gap:3px;font-size:17px;white-space:nowrap}
+.today-weather-open small{font-size:10px;font-weight:500}
+.today-weather-open .weather-glyph{width:24px;height:24px}
+.today-weather-dialog .weather-card{padding:12px}
+.today-weather-dialog .weather-picker-head{color:#263c35;margin-bottom:7px;gap:5px}
+.today-weather-dialog .weather-picker-head h2{margin:0;font-size:16px}
+.daily-routine{padding:0 8px 6px;color:#263c35}
+.daily-routine-head{display:flex;align-items:center;gap:6px;min-height:29px}
+.daily-routine-head h2{font-size:14px;flex:1;margin:0}
+.daily-routine-head small,.daily-count{font-size:10px;font-weight:400;color:#536557}
+.daily-edit{border:0;background:none;color:#335f52;font-size:12px;min-height:30px;min-width:44px;padding:0}
+.daily-slots{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.daily-slot{width:100%;box-sizing:border-box;display:flex;min-height:44px;align-items:center;gap:3px;padding:3px 4px;border:1px solid #c3cbb2;border-radius:8px;background:#f1f3e7;color:#304c41;font-size:11px;line-height:1.2;text-align:left;overflow-wrap:anywhere;cursor:pointer}
+.daily-slot input{appearance:auto;accent-color:#335f52;margin:0;flex:none}
+.daily-slot input:checked+span{text-decoration:line-through}
+.daily-slot.empty-slot{border-style:dashed;color:#536557;background:#fffaf0}
+.daily-slot-dot{width:8px;height:8px;border:1px solid #7c8b75;border-radius:50%;flex:none}
+.daily-routine-note{font-size:11px;margin:3px 0}
+.routine-dialog{width:min(94vw,450px);max-height:85dvh;overflow:auto}
+.routine-dialog p{color:#536557;font-size:13px;margin:6px 0}
+.routine-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}
+.view-calendar .planner-main>.calendar-layout:not([hidden]):not(.entry-preview){flex:0 1 auto}
+@media(max-width:680px){
+ .view-calendar .planner-main:has(>.calendar-layout:not([hidden]):not(.entry-preview)){padding-bottom:calc(58px + env(safe-area-inset-bottom,0px))}
+ .view-calendar .today-card{margin-bottom:1px}
+}
+@media(max-width:380px) and (max-height:620px){
+ .today-card-head{padding:6px 8px}
+ .view-calendar .dates button{min-height:28px}
+}
+@media(max-width:380px) and (max-height:620px){
+ .view-calendar .sync-strip[data-settled="true"]{display:none}
+}

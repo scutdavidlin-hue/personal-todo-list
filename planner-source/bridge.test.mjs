@@ -26,7 +26,7 @@ globalThis.fetch=async(u,opts={})=>{
  if(path.endsWith('task-scheduler')&&verb==='GET'&&holdSchedule){await holdSchedule;return Response.json({schedules:[{google_task_id:'task-1',scheduled_date:'2026-12-15'}]})}
  if(path.endsWith('task-scheduler'))return Response.json(verb==='GET'?{schedules:[]}:{date_from:body.date_from,date_to:body.date_to,events:[event]});
  if(path.endsWith('task_context_links'))return Response.json(verb==='GET'?[]:[{google_task_id:'task-1',goal_plan_id:'goal-1'}]);
- if(path.endsWith('goals_plans')){if(verb==='PATCH')Object.assign(fixtureGoal,body);return Response.json(verb==='GET'?[fixtureGoal,{...fixtureGoal,id:'legacy',original_input:'old data'}]:[fixtureGoal]);}
+ if(path.endsWith('goals_plans')){if(verb==='PATCH')Object.assign(fixtureGoal,body);if(verb==='POST')return Response.json([{id:'created',...body}]);return Response.json(verb==='GET'?[fixtureGoal,{...fixtureGoal,id:'legacy',original_input:'old data'}]:[fixtureGoal]);}
  throw Error('Unexpected fixture route');
 };
 const {createPlannerBridge}=await import('../planner/cloud-bridge.mjs');
@@ -47,7 +47,7 @@ holdSchedule=null;
 
 const day=await b.calendar('2026-12-14','2026-12-16');
 assert.deepEqual(day.items[0].days,['2026-12-14']);assert.equal(day.items[0].time,'09:30');
-assert.deepEqual(await b.goals(),[{id:'goal-1',title:'Fixture goal',scope:'long',note:'Synthetic memo',next:'Synthetic next step'}]);
+assert.deepEqual(await b.goals(),[{id:'goal-1',title:'Fixture goal',scope:'long',note:'Synthetic memo',next:'Synthetic next step',period:'other'}]);
 b.star('task-1',true);assert.equal((await b.tasks())[0].star,true);
 const linkedSaved=await b.saveTask({id:'',title:'New synthetic task',date:'2026-12-16',note:'memo',goal:'goal-1',mutationKey:'synthetic-unique-key'});
 assert.deepEqual(linkedSaved,{linked:true,confirmedCreate:'task-1'});
@@ -70,6 +70,19 @@ assert.equal((await b.goals())[0].note,newBody);
 await b.saveGoal({id:'goal-1',title:'Changed title',scope:'long',next:'Next'},'');
 assert.equal(sent.at(-1).body.notes,'');
 assert.equal((await b.goals())[0].note,'');
+const madeGoal=await b.saveGoal({id:'',title:'Monthly',period:'month:2027-01',scope:'long',next:''},'Initial memo');
+assert.equal(madeGoal.period,'month:2027-01');assert.equal(madeGoal.note,'Initial memo');
+assert.equal(sent.at(-1).body.target_month,'2027-01');assert.equal(sent.at(-1).body.target_year,null);
+Object.assign(fixtureGoal,{target_date:'2026-11-26',target_month:null,target_year:null});
+const oldDated=(await b.goals())[0];
+assert.equal(oldDated.period,'day:2026-11-26');
+await b.saveGoal({...oldDated,originalPeriod:oldDated.period,title:'Preserve old exact date'});
+assert.equal('target_date' in sent.at(-1).body,false);
+assert.equal((await b.goals())[0].period,'day:2026-11-26');
+const moved=await b.saveGoal({...oldDated,originalPeriod:oldDated.period,period:'year:2027'});
+assert.equal(moved.period,'year:2027');assert.equal(sent.at(-1).body.target_year,2027);assert.equal(sent.at(-1).body.target_date,null);
+assert.equal((await b.saveGoal({...moved,originalPeriod:moved.period,period:'other'})).period,'other');
+assert.deepEqual(Object.fromEntries(Object.entries(sent.at(-1).body).filter(([k])=>k.startsWith('target_'))),{target_date:null,target_month:null,target_year:null});
 b.login();assert.equal(new URL(authURL).searchParams.get('redirect_to'),'https://example.test/personal-todo-list/index.html');
 assert.equal(sessionStorage.getItem('personal-os-planner-return-v1'),'1');
 console.log('PASS: unchanged Google client, signed-out gate, live route contracts, synthetic Tasks & Calendar, goal store, due preservation, OAuth return');

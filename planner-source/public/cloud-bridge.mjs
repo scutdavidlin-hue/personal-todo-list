@@ -4,6 +4,8 @@ import {taskChanges,normalizeTitle,verifiedTaskEdit,verifiedTaskCreate} from './
 
 import {notesWithPrevious,splitFollowUpNote,validFollowUpDate} from './follow-up-core.mjs';
 
+import {goalPeriodPatch,storedGoalPeriod} from './goal-periods.mjs';
+
 const ROOT='/personal-todo-list/';
 const KEY='personal-os-planner-return-v1';
 const GOAL_MARK='personal-os-planner-goal-v1';
@@ -14,7 +16,7 @@ function requireConfig(){
 }
 const date=x=>/^\d{4}-\d{2}-\d{2}/.exec(String(x||''))?.[0]||'';
 function goalView(g){
- return {id:g.id,title:g.title,scope:g.horizon,note:typeof g.notes==='string'?g.notes:'',next:g.description||''};
+ return {id:g.id,title:g.title,scope:g.horizon,note:typeof g.notes==='string'?g.notes:'',next:g.description||'',period:storedGoalPeriod(g)};
 }
 function readStars(id){
  try{return JSON.parse(localStorage.getItem('personal-os-planner-stars-v1:'+id)||'{}')}catch{return {}}
@@ -133,12 +135,16 @@ export function createPlannerBridge(){
   return (await client.listGoals()).filter(g=>g.type==='LongTermItem'&&g.original_input===GOAL_MARK&&!['Archived','Dropped'].includes(g.status)).map(goalView);
  }
  async function saveGoal(g,body){
-  const data={title:g.title,description:g.next,horizon:g.scope};
-  if(g.id){
-   const changed=typeof body==='string';
-   const saved=await client.updateGoal(g.id,changed?{...data,notes:body}:data);
-   if(changed&&saved.notes!==body)throw new Error('未能确认正文已保存，请核对后重试。');
-  }else await client.createGoal({...data,status:'Thinking',type:'LongTermItem',category:'Personal',original_input:GOAL_MARK});
+  const hasPeriod=typeof g.period==='string'&&(!g.id||g.period!==g.originalPeriod);
+  const data={title:g.title,description:g.next,horizon:g.scope,...(hasPeriod?goalPeriodPatch(g.period):{})};
+  const changed=typeof body==='string';
+  const payload=changed?{...data,notes:body}:data;
+  const saved=g.id
+   ? await client.updateGoal(g.id,payload)
+   : await client.createGoal({...payload,status:'Thinking',type:'LongTermItem',category:'Personal',original_input:GOAL_MARK});
+  if(changed&&saved.notes!==body)throw new Error('未能确认正文已保存，请核对后重试。');
+  if(hasPeriod&&storedGoalPeriod(saved)!==g.period)throw new Error('未能确认目标归属，请刷新核对。');
+  return goalView(saved);
  }
  function star(id,on){
   const stored=readStars(owner);
