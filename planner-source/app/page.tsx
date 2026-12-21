@@ -230,7 +230,8 @@ export default function Page(){
  function requestClose(){if(operation.current)return;if((goal&&goalDraftChanged(goal))||task&&(task.id?Object.keys(taskChanges(task)).length>0:!!(task.title.trim()||task.note.trim()||(task.previous&&task.date)))){setDiscard(true);return}close()}
  function moveOverflow(){if(!task)return;const {head,tail}=splitTitleOverflow(task.title);if(!tail)return;setTask({...task,title:head,note:task.note?task.note+'\n\n'+tail:tail});setFault('');setToast('多出的文字已移到备注，保存前可以再检查。')}
 
- function switchView(v:View){if(view===v)return;if(task||goal||event||agendaOpen)close();setView(v);if(window.scrollY!==0)window.scrollTo({top:0,behavior:'instant'})}
+ const scrollPane=useRef<HTMLElement>(null);
+ function switchView(v:View){if(view===v)return;if(task||goal||event||agendaOpen)close();setView(v);if(scrollPane.current)scrollPane.current.scrollTop=0;if(window.scrollY!==0)window.scrollTo({top:0,behavior:'instant'})}
  async function operate(action:(c:Bridge)=>Promise<string>,closeAfter=true,onFailure?:(message:string)=>void,readAfter:'task'|'goal'|'local'='task'){
   const c=bridge.current;if(!c||operation.current||status!=='ready')return;
   operation.current=true;setBusy(true);setFault('');
@@ -348,7 +349,7 @@ export default function Page(){
   <div className="rail-bottom"><div className="sandbox"><i/>个人规划空间</div><p>Google Calendar · Google Tasks</p></div>
  </aside><div className="workspace">
   <header className="top"><div className="crumb"><span>Personal OS</span><Icon name="chevron" size={14}/><strong>{nav.find(s=>s.id===view)?.label}</strong></div><div className="top-actions"><span className="preview-tag live-badge"><i/>{status==='ready'?'已登录':'私人工作台'}</span><button className="primary" disabled={status!=='ready'} onClick={()=>view==='goals'?setGoal(blankGoal(windows.months[1])):setTask(blankTask(view==='calendar'?day:view==='tasks'?tasksDate:''))}><Icon name="plus" size={18}/> {view==='goals'?'写个目标':'记一件事'}</button></div></header>
-  <main className="planner-main">
+  <main className="planner-main" ref={scrollPane}>
   {view==='calendar'?<section className="today-card" aria-label="今天">
    <header className="today-card-head">
     <div><p className="today-year">{mounted?monthLabel(today):'今天'}</p><h1>{mounted?fmt(today):'日历'}</h1>
