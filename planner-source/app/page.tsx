@@ -1,5 +1,5 @@
 'use client';
-import {useEffect,useMemo,useRef,useState} from 'react';
+import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import type {Goal} from './GoalBoard';
 import {orderPinnedGoals,toggleGoalPin} from './goal-pin.mjs';
 import {OTHER_GOALS,goalWindow,periodLabel} from '../public/goal-periods.mjs';
@@ -51,7 +51,9 @@ type Bridge={prime?(from:string,to:string):void;session():Promise<boolean>;accou
 const ROOT='/personal-todo-list/planner/';
 const shanghaiDay=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'});
 const todayISO=()=>shanghaiDay.format(new Date());
-const TASK_PAGE_SIZE=40;
+// Limit the first paint; every pending task remains available via Show more.
+const TASK_PAGE_SIZE=12;
+const TASK_MORE_SIZE=40;
 const nav:{id:View,label:string,icon:IconName}[]=[{id:'calendar',label:'日历',icon:'calendar'},{id:'tasks',label:'任务',icon:'today'},{id:'goals',label:'长期目标',icon:'plans'}];
 const pad=(i:number)=>String(i).padStart(2,'0');
 const ymd=(d:Date)=>[d.getUTCFullYear(),pad(d.getUTCMonth()+1),pad(d.getUTCDate())].join('-');
@@ -67,7 +69,7 @@ export default function Page(){
  const [tasks,setTasks]=useState<Task[]>([]),[goals,setGoals]=useState<Goal[]>([]),[calendarView,setCalendarView]=useState<{key:string,items:Entry[]}>({key:'',items:[]}),[view,setView]=useState<View>('calendar');
  const [today,setToday]=useState(todayISO),[month,setMonth]=useState(()=>todayISO().slice(0,7)),[day,setDay]=useState(todayISO),[span,setSpan]=useState<'week'|'month'>('month');
  const [filter,setFilter]=useState<'all'|'star'|'done'|'unscheduled'>('all'),[task,setTask]=useState<Task|null>(null),[goal,setGoal]=useState<Goal|null>(null),[event,setEvent]=useState<Entry|null>(null),[toast,setToast]=useState('');
- const [status,setStatus]=useState<'checking'|'login'|'ready'|'error'>('checking'),[refreshTick,setRefreshTick]=useState(0),[taskState,setTaskState]=useState(''),[calState,setCalState]=useState(''),[goalState,setGoalState]=useState(''),[busy,setBusy]=useState(false),[fault,setFault]=useState(''),[discard,setDiscard]=useState(false),[composing,setComposing]=useState(false);
+ const [status,setStatus]=useState<'checking'|'login'|'ready'|'error'>('checking'),[refreshTick,setRefreshTick]=useState(0),[taskState,setTaskState]=useState(''),[calState,setCalState]=useState(''),[goalState,setGoalState]=useState('正在读取备忘…'),[busy,setBusy]=useState(false),[fault,setFault]=useState(''),[discard,setDiscard]=useState(false),[composing,setComposing]=useState(false);
  const [mounted,setMounted]=useState(false);
  const [tasksDate,setTasksDate]=useState(''),[todaySpecialEvents,setTodaySpecialEvents]=useState<{date:string,titles:string[]}>({date:'',titles:[]});
  const [visibleTaskCount,setVisibleTaskCount]=useState(TASK_PAGE_SIZE);
@@ -137,14 +139,14 @@ export default function Page(){
   return()=>{valid=false};
  },[status,refreshTick,taskReadTick]);
  useEffect(()=>{
-  if(status!=='ready'||!bridge.current||view!=='goals')return;
+  if(status!=='ready'||!bridge.current)return;
   if(goalRead.current.refresh===refreshTick&&goalRead.current.write===goalReadTick&&Date.now()-goalRead.current.at<60000)return;
   let valid=true;setGoalState('正在读取备忘…');
   void bridge.current.goals().then(rows=>{if(valid){goalRead.current={at:Date.now(),refresh:refreshTick,write:goalReadTick};setGoals(rows);setGoalState('')}}).catch(e=>{if(valid)setGoalState('暂未读取到目标备忘：'+errText(e))});
   return()=>{valid=false};
- },[status,view,refreshTick,goalReadTick]);
+ },[status,refreshTick,goalReadTick]);
  useEffect(()=>{if(!toast)return;const tm=setTimeout(()=>setToast(''),2300);return()=>clearTimeout(tm)},[toast]);
- useEffect(()=>{const d=dlg.current;if(!d)return;const open=Boolean(task||goal||event||agendaOpen);if(open&&!d.open)d.showModal();else if(!open&&d.open)d.close()},[task,goal,event,agendaOpen]);
+ useLayoutEffect(()=>{const d=dlg.current;if(!d)return;const open=Boolean(task||goal||event||agendaOpen);if(open&&!d.open)d.showModal();else if(!open&&d.open)d.close()},[task,goal,event,agendaOpen]);
  useEffect(()=>{
   const d=dlg.current,vv=window.visualViewport;if(!textEditorOpen||!d||!vv)return;
   const size=()=>{d.style.setProperty('--task-vv-height',vv.height+'px');d.style.setProperty('--task-vv-top',vv.offsetTop+'px');};
@@ -156,9 +158,9 @@ export default function Page(){
  useEffect(()=>{const key=(e:KeyboardEvent)=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();if(status==='ready'&&!task&&!goal&&!event)setTask(blankTask(view==='calendar'?day:view==='tasks'?tasksDate:''))}};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key)},[view,day,tasksDate,task,goal,event,status]);
  const tasksByCalendarDay=useMemo(()=>byDay(tasks.filter(t=>!t.done),t=>[t.scheduledDate||t.date]),[tasks]);
  const eventsByCalendarDay=useMemo(()=>byDay(calendarView.items.filter(e=>!e.projected),e=>e.days),[calendarView.items]);
- const predecessor=task&&tasks.find(t=>t.id===(task.followUpOf||task.previous?.id));
+ const predecessor=useMemo(()=>task&&tasks.find(t=>t.id===(task.followUpOf||task.previous?.id)),[task?.followUpOf,task?.previous?.id,tasks]);
  const previousNote=predecessor?predecessor.note:(task?.previous?.note||'');
- const sequels=task?.id?tasks.filter(t=>t.followUpOf===task.id).sort((a,b)=>(a.date||'9999').localeCompare(b.date||'9999')):[];
+ const sequels=useMemo(()=>task?.id?tasks.filter(t=>t.followUpOf===task.id).sort((a,b)=>(a.date||'9999').localeCompare(b.date||'9999')):[],[task?.id,tasks]);
  const draftingFollowUp=Boolean(task&&!task.id&&task.previous);
  const dateStart=month+'-01';
  const mondayShift=(d:string)=>(new Date(d+'T00:00:00Z').getUTCDay()+6)%7;
@@ -223,7 +225,8 @@ export default function Page(){
    .sort((a,b)=>a.date===b.date?0:!a.date?1:!b.date?-1:a.date<b.date?-1:1);
  },[tasks,filter,tasksDate,showingCompleted]);
  const taskGroups=useMemo(()=>byDay(filteredTasks.slice(0,visibleTaskCount),t=>[showingCompleted?t.completedDate||'':tasksDate||t.date]),[filteredTasks,visibleTaskCount,tasksDate,showingCompleted]);
- const groups=Array.from(taskGroups.keys());
+ const groups=useMemo(()=>Array.from(taskGroups.keys()),[taskGroups]);
+ const familyNotes=useMemo(()=>status==='ready'?[...(calendarView.key===range?calendarView.items.filter(e=>!e.projected).map(e=>({title:e.title,dates:e.days})):[]),...tasks.map(t=>({title:t.title,dates:[t.scheduledDate||t.date]}))]:[],[status,range,calendarView,tasks]);
  const todayLunar=useMemo(()=>lunarDayInfo(today),[today]);
  const selectedLunar=useMemo(()=>lunarDayInfo(tasksDate),[tasksDate]);
  const titles={calendar:mounted?(specialLabels[0]||fmt(today)):'日历',tasks:'任务清单',goals:'目标手账'};
@@ -344,7 +347,10 @@ export default function Page(){
  function selectDate(d:string){setDay(d);setMonth(d.slice(0,7))}
  function openTasksDate(d:string){selectDate(d);setTasksDate(d);setVisibleTaskCount(TASK_PAGE_SIZE);switchView('tasks')}
  function move(n:number){if(span==='week'){selectDate(plus(day,n*7));return}const d=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5))-1+n,1));selectDate(ymd(d))}
- function taskRow(t:Task){const pending=pendingToggle?.id===t.id?pendingToggle:null;const visibleDone=pending?.done??Boolean(t.done);const overdue=taskOverdueLabel(t.date||t.scheduledDate||'',today,Boolean(t.done));return <div className="task new-task" key={t.id}><button disabled={busy||!!pending} className={'task-check '+(visibleDone?'checked':'')+(pending?' pending-check':'')} aria-label={(t.done?'恢复：':'完成：')+t.title} aria-busy={!!pending} onClick={()=>toggle(t,'done')}>{visibleDone&&<Icon name="check" size={14}/>}</button><button className="task-link" disabled={editSave?.draft.id===t.id} onClick={()=>setTask(editTask(t))}><strong>{t.title}</strong>{overdue&&<small className="task-overdue"><Icon name="clock" size={13}/>{overdue}</small>}{editSave?.draft.id===t.id&&<small className="follow-up-tag">{editSave.status==='sending'?'正在保存修改…':'修改待确认'}</small>}{pending&&<small role="status" className="follow-up-tag">{pending.done?'正在确认完成…':'正在恢复待办…'}</small>}{t.followUpOf&&<small className="follow-up-tag">跟进待办</small>}{t.note&&<span>{t.note}</span>}</button><button className={'icon-button star '+(t.star?'starred':'')} aria-label={(t.star?'取消星标：':'加星标：')+t.title} aria-pressed={!!t.star} onClick={()=>toggle(t,'star')}><Icon name="star" size={20}/></button></div>}
+ const rowToggle=useRef(toggle);
+ useLayoutEffect(()=>{rowToggle.current=toggle});
+ function taskRow(t:Task){const pending=pendingToggle?.id===t.id?pendingToggle:null;const visibleDone=pending?.done??Boolean(t.done);const overdue=taskOverdueLabel(t.date||t.scheduledDate||'',today,Boolean(t.done));return <div className="task new-task" key={t.id}><button disabled={busy||!!pending} className={'task-check '+(visibleDone?'checked':'')+(pending?' pending-check':'')} aria-label={(t.done?'恢复：':'完成：')+t.title} aria-busy={!!pending} onClick={()=>rowToggle.current(t,'done')}>{visibleDone&&<Icon name="check" size={14}/>}</button><button className="task-link" disabled={editSave?.draft.id===t.id} onClick={()=>setTask(editTask(t))}><strong>{t.title}</strong>{overdue&&<small className="task-overdue"><Icon name="clock" size={13}/>{overdue}</small>}{editSave?.draft.id===t.id&&<small className="follow-up-tag">{editSave.status==='sending'?'正在保存修改…':'修改待确认'}</small>}{pending&&<small role="status" className="follow-up-tag">{pending.done?'正在确认完成…':'正在恢复待办…'}</small>}{t.followUpOf&&<small className="follow-up-tag">跟进待办</small>}{t.note&&<span>{t.note}</span>}</button><button className={'icon-button star '+(t.star?'starred':'')} aria-label={(t.star?'取消星标：':'加星标：')+t.title} aria-pressed={!!t.star} onClick={()=>rowToggle.current(t,'star')}><Icon name="star" size={20}/></button></div>}
+ const visibleRows=useMemo(()=>groups.map(d=><div key={d} className="date-group"><h2>{d===today?(showingCompleted?'今天完成':'今天'):d?fmt(d):showingCompleted?'完成时间未记录':'未定日期'}{d===today&&<small>北京时间</small>}</h2>{taskGroups.get(d)?.map(taskRow)}</div>),[groups,taskGroups,today,showingCompleted,busy,pendingToggle,editSave]);
  return <div className={'shell view-'+view}><aside className="rail">
   <div className="brand"><div className="mark live-mark"><img src={ROOT+'paper-motif-v1.png'} alt="" width={44} height={44}/></div><div><strong>Personal OS</strong><small>个人规划工作台</small></div></div>
   <div className="nav-label">规划空间</div><nav aria-label="主导航">{nav.map(s=><button key={s.id} className={view===s.id?'selected':''} onClick={()=>switchView(s.id)} aria-current={view===s.id?'page':undefined}><Icon name={s.icon}/><span>{s.label}</span></button>)}</nav>
@@ -384,14 +390,14 @@ export default function Page(){
     <div className="legend"><span><i className="e-dot"/>日历日程</span><span><i className="t-dot"/>到期任务</span></div>
 
    </section>
-   <MonthNotes month={month} today={today} family={status==='ready'?[...(calendarView.key===range?calendarView.items.filter(e=>!e.projected).map(e=>({title:e.title,dates:e.days})):[]),...tasks.map(t=>({title:t.title,dates:[t.scheduledDate||t.date]}))]:[]}/>
+   <MonthNotes month={month} today={today} family={familyNotes}/>
   </div>}
   {canSeeLayout&&view==='tasks'&&<div className="task-area">
    {tasksDate&&<div className="task-date-context"><strong>{fmt(tasksDate)}的任务</strong>{selectedLunar.lunar&&<span className="task-lunar-date">农历{selectedLunar.lunar}{selectedLunar.term?' · '+selectedLunar.term:''}</span>}<button type="button" className="textbtn" onClick={()=>{setTasksDate('');setVisibleTaskCount(TASK_PAGE_SIZE)}}>返回常用筛选</button>{dateEvents.length>0&&<button type="button" className="textbtn" aria-haspopup="dialog" onClick={()=>setAgendaOpen(true)}>日程 {dateEvents.length} 项</button>}</div>}
    <div className="task-filters" aria-label="任务筛选">{([['all','全部待办'],['star','星标'],['unscheduled','未定日期'],['done','已完成']] as const).map(([k,l])=><button key={k} aria-pressed={!tasksDate&&filter===k} onClick={()=>{if(tasksDate||filter!==k){setTasksDate('');setVisibleTaskCount(TASK_PAGE_SIZE);setFilter(k)}}}>{l}</button>)}</div>
    <section className="list-panel chrono" aria-label="按日期排列的任务">
-    {groups.length?groups.map(d=><div key={d} className="date-group"><h2>{d===today?(showingCompleted?'今天完成':'今天'):d?fmt(d):showingCompleted?'完成时间未记录':'未定日期'}{d===today&&<small>北京时间</small>}</h2>{taskGroups.get(d)?.map(taskRow)}</div>):<div className="empty"><Icon name="today" size={25}/><strong>{!hasTasks.current?(taskState.includes('未能')?'暂未读到任务':'正在同步任务…'):'这里还没有任务'}</strong>{hasTasks.current&&<span>{tasksDate?'这一天还没有任务。':'新记录随时能放进来。'}</span>}</div>}
-    {filteredTasks.length>visibleTaskCount&&<button className="textbtn task-show-more" onClick={()=>setVisibleTaskCount(n=>n+TASK_PAGE_SIZE)}>显示更多任务（剩 {filteredTasks.length-visibleTaskCount} 条）</button>}
+    {groups.length?visibleRows:<div className="empty"><Icon name="today" size={25}/><strong>{!hasTasks.current?(taskState.includes('未能')?'暂未读到任务':'正在同步任务…'):'这里还没有任务'}</strong>{hasTasks.current&&<span>{tasksDate?'这一天还没有任务。':'新记录随时能放进来。'}</span>}</div>}
+    {filteredTasks.length>visibleTaskCount&&<button className="textbtn task-show-more" onClick={()=>setVisibleTaskCount(n=>n+TASK_MORE_SIZE)}>显示更多任务（剩 {filteredTasks.length-visibleTaskCount} 条）</button>}
    </section></div>}
   {status==='ready'&&view==='goals'&&<div className="plan-grid goal-grid">
    {goalState&&<p className="goal-status" role="status">{goalState}</p>}
