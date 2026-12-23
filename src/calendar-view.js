@@ -4,9 +4,10 @@ export function monthDays(month) {
   const first = new Date(y,m-1,1); first.setDate(1-first.getDay());
   return Array.from({length:42},(_,i)=>{const d=new Date(first);d.setDate(d.getDate()+i);return localDateISO(d);});
 }
+const shanghaiFormatter = new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 export function shanghaiTime(value) {
   if (!value) return '';
-  const parts = new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(value));
+  const parts = shanghaiFormatter.format(new Date(value));
   return parts.replace(' ','T');
 }
 export function eventOnDay(event, day) {
