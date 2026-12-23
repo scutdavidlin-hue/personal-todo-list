@@ -1,4 +1,4 @@
-const CACHE_NAME = "personal-os-shell-planner-20261222-fast-interactions-v1";
+const CACHE_NAME = "personal-os-shell-planner-20261222-fast-interactions-v2-calendar-format";
 const APP_SHELL = [
   "./",
   "./index.html",
