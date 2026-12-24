@@ -7,7 +7,7 @@ test('weather replaces the duplicate day panel without removing calendar or task
  const page=read('./app/page.tsx');
  assert.match(page,/<WeatherCard\/>/);
  assert.doesNotMatch(page,/className="calendar-events-trigger"|回到今天/);
- assert.match(page,/onClick=\{\(\)=>openTasksDate\(d\)\}/);
+ assert.match(page,/onClick=\{\(\)=>selectDate\(d\)\}/);assert.match(page,/onClick=\{\(\)=>openTasksDate\(day\)\}/);
  assert.match(page,/hidden=\{view!=='calendar'\}/);
  const css=read('./app/style.css');
  assert.match(css,/overscroll-behavior-y:none/);

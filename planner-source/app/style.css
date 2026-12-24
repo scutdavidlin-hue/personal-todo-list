@@ -497,3 +497,162 @@ body,.shell,.workspace{background-color:#f5edd9;color:#263c35}
  .month-notes .season-fact{display:block;box-sizing:border-box;width:100%;
   border-top:1px solid #8f8a692f;padding:4px 6px;margin:0;color:#415647;font-size:10px;line-height:1.4}
 }
+
+/* Recovered task-first compact design and non-covering action dock. */
+.task-overview{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:#52665c;padding:0 3px 4px;min-height:23px;flex-wrap:wrap}
+.task-overview strong{color:#263c35;font-weight:700;font-size:15px}
+.task-area .task-link span{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+.task-area .task-link strong{line-height:1.35}
+.task-filters{flex-wrap:nowrap;gap:5px;margin-bottom:6px}
+.task-filters button{flex:1;min-width:0;min-height:42px;padding:6px 3px;white-space:nowrap;font-size:13px}
+.action-dock{flex:0 0 auto;max-height:min(36dvh,220px);overflow:auto;padding:5px 0;background:#fffaf0;border-top:1px solid #d7cbb1;z-index:1}
+.action-dock .follow-up-nudge{margin:3px 9px;padding:5px 8px;gap:5px;min-width:0;flex-wrap:wrap}
+.action-dock .follow-up-nudge>div{flex:1 1 115px;min-width:0}
+.action-dock .follow-up-nudge>div strong{font-size:13px;overflow-wrap:anywhere}
+.action-dock .follow-up-nudge>div span{font-size:11px;line-height:1.3;white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.action-dock button{font-size:12px;min-height:44px;padding-inline:6px;flex:none}
+.shell>.workspace{min-width:0;min-height:0;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+.workspace>.top{flex:none}
+.workspace>.planner-main{min-height:0;width:100%;flex:1;overflow:auto;overscroll-behavior-y:contain;overflow-anchor:none}
+.workspace>.planner-main .task-area{overflow-anchor:none}
+@media(max-width:680px){
+ .shell>.workspace{height:auto}
+ .shell .planner-main>.live-heading{min-height:0;padding:9px 12px;align-items:center}
+ .view-tasks .live-heading h1,.view-goals .live-heading h1{font-size:23px;margin:0}
+ .view-tasks .live-heading .eyebrow,.view-goals .live-heading .eyebrow{display:none}
+ .view-tasks .live-heading p,.view-goals .live-heading p{font-size:11px;line-height:1.25;margin-top:3px}
+ .view-tasks .live-heading .header-logo,.view-goals .live-heading .header-logo{width:37px;height:37px}
+ .view-tasks .sync-strip,.view-goals .sync-strip{min-height:26px;font-size:11px;padding:0 4px;gap:5px}
+ .view-tasks .sync-strip .textbtn,.view-goals .sync-strip .textbtn{min-height:30px;padding:2px 4px}
+ .task-area .chrono .date-group h2{padding:5px 10px;font-size:12px}
+ .task-area .task.new-task{min-height:49px;grid-template-columns:38px minmax(0,1fr) 36px;gap:4px;padding:2px 5px}
+ .task-area .task-link{padding:3px 0;gap:2px;min-height:42px;align-content:center}
+ .task-area .task-link strong{font-size:14px}
+ .task-area .task-check,.task-area .star{min-height:44px;width:36px}
+ .task-area .task-link .task-overdue{margin-top:0;padding:1px 5px;font-size:10px}
+ .task-area>.chrono{flex:0 0 auto}
+ .task-area>.chrono:has(>.empty:only-child){flex:1 0 auto;min-height:110px}
+ .view-tasks .toast,.view-goals .toast,.view-calendar .toast{bottom:calc(68px + env(safe-area-inset-bottom,0px));max-width:90%;white-space:normal;pointer-events:none}
+ .shell:has(.action-dock) .toast{bottom:auto;top:54px}
+}
+@media(max-width:360px){.task-filters button{font-size:12px}.task-area .task.new-task{grid-template-columns:34px minmax(0,1fr) 34px}.task-area .task-check,.task-area .star{width:34px}.action-dock button{min-height:40px}}
+
+/* Recovered R3 selected-date panel uses the actual business contents instead of filling with blank cards. */
+.day-focus{border:1px solid #d2c5a7;border-radius:13px;background:#fffaf0;min-width:0;padding:3px 8px 5px;display:grid;align-content:start;gap:2px;color:#263c35}
+.day-focus-header{display:grid;grid-template-columns:36px minmax(0,1fr) 36px;align-items:center;gap:4px}
+.day-focus-header>div{display:grid;gap:1px;text-align:center;min-width:0}
+.day-focus-header strong{font-size:15px;line-height:1.25;overflow-wrap:anywhere}
+.day-focus-header span{font-size:11px;color:#50665a;line-height:1.35}
+.day-focus-header .icon-button{height:41px;width:36px}
+.day-focus .prev svg,.date-scope-controls .prev svg{transform:rotate(180deg)}
+.day-focus-caution{font-size:12px;color:#8a5534;margin:0 4px 3px;line-height:1.35}
+.day-focus-list{min-width:0}
+.day-focus-list .task.new-task{padding:0 3px;gap:4px;min-height:49px;grid-template-columns:36px minmax(0,1fr) 36px}
+.day-focus-list .task-link{min-height:44px;align-content:center;padding:3px 0;gap:2px}
+.day-focus-list .task-link strong{font-size:13px;line-height:1.35}
+.day-focus-list .task-link span{display:none}
+.day-focus-list .task-overdue{margin:0;padding:0 4px;font-size:10px}
+.day-focus-list .task-check,.day-focus-list .star{width:36px;height:44px}
+.day-focus-list .day-event,.date-events-inline .day-event{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:7px;margin:2px 0;padding:6px 8px;min-height:44px;background:#edf1e7;border-color:#c5d4c3;border-left:3px solid #577f63}
+.day-focus-list .day-event strong,.date-events-inline .day-event strong{font-size:13px;overflow-wrap:anywhere}
+.day-focus-list .day-event time,.date-events-inline .day-event time{font-size:11px;color:#365d49}
+.day-clear{min-height:45px;display:flex;gap:8px;align-items:center;padding:4px 5px;font-size:12px;color:#52665c}
+.calendar-focus-shortcut{display:flex;align-items:center;justify-content:space-between;min-height:42px;gap:6px;text-align:left;border:0;border-top:1px solid #dfd5ba;background:transparent;color:#315e4d;font-size:13px;font-weight:700;padding:4px 5px}
+.task-date-context{display:grid;gap:3px;background:#fffaf0;border:1px solid #d2c5a7;border-radius:10px;padding:3px 7px;margin:0 0 7px;min-width:0}
+.date-scope-controls{display:grid;grid-template-columns:40px minmax(0,1fr) 40px;text-align:center;align-items:center}
+.date-scope-controls>div{display:grid;gap:1px}.date-scope-controls strong{font-size:16px}.date-scope-controls small{font-size:11px;color:#52665c}
+.date-scope-links{display:flex;gap:7px;justify-content:space-around;flex-wrap:wrap}.date-scope-links button{min-height:40px;font-size:12px}
+.date-events-inline{display:grid;gap:3px;margin-bottom:7px}
+@media(min-width:681px){
+ .calendar-layout:has(>.day-focus){grid-template-columns:minmax(0,1.75fr) minmax(235px,1fr);align-items:start}
+ .calendar-layout:has(>.day-focus)>.calendar-card{grid-column:1;grid-row:1 / span 2}
+ .calendar-layout:has(>.day-focus)>.day-focus{grid-column:2;grid-row:1}
+ .calendar-layout:has(>.day-focus)>.month-notes{grid-column:2;grid-row:2}
+ .goal-grid>.goal-card-pinned{grid-column:1/-1}
+}
+@media(max-width:680px){
+ .shell .view-calendar .calendar-layout{gap:6px}
+ .shell .planner-main>.calendar-layout:not([hidden]):not(.entry-preview){flex:0 0 auto;display:flex;flex-direction:column;align-items:stretch;gap:6px}
+ .calendar-layout[hidden]{display:none}
+ .day-focus-header .icon-button{height:36px}
+ .view-calendar .calendar-layout>.month-notes{flex:0 0 auto}
+ .view-calendar .calendar-card .calendar-toolbar{padding-block:2px}
+ .view-calendar .calendar-card .legend{padding-block:2px}
+}
+@media(max-width:380px) and (max-height:620px){
+ .day-focus{padding:2px 6px 3px}
+ .day-focus-header strong{font-size:13px}
+ .day-focus-header span{font-size:10px}
+ .day-focus-list .task.new-task{grid-template-columns:34px minmax(0,1fr) 34px}
+ .day-focus-list .task-check,.day-focus-list .star{width:34px}
+ .view-calendar .calendar-card .calendar-toolbar .cal-kicker{display:none}
+}
+
+/* R4 goal-to-task lineage: relevant source, actual linked count and returnable scope. */
+.task-link .task-source-tag{display:block;max-width:100%;min-width:0;color:#41654f;font-size:11px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.day-focus-list .task-source-tag{font-size:10px}
+.goal-task-summary{display:grid;gap:3px;margin-top:10px;padding:8px 9px;border:1px solid #cad7be;border-radius:9px;background:#eff2e5;color:#355c47;font-size:12px;overflow-wrap:anywhere}
+.goal-task-summary strong{font-size:13px;font-weight:650;line-height:1.4}
+.goal-task-summary small{color:#8a5534;font-size:11px}
+.goal-card .next-step button,.goal-all-task-btn{min-height:44px}
+.goal-all-task-btn{display:flex;justify-content:space-between;align-items:center;gap:7px;width:100%;text-align:left}
+.goal-task-scope{display:grid;gap:3px;min-width:0;background:#eff2e5;border:1px solid #cad7be;border-radius:11px;padding:9px 10px;margin-bottom:6px;color:#355c47;overflow-wrap:anywhere}
+.goal-task-scope>strong{font-size:17px;line-height:1.35;color:#263c35}
+.goal-task-scope span,.goal-task-scope small{font-size:12px}.goal-task-scope small{color:#8a5534}
+.goal-task-scope>div{display:flex;justify-content:space-between;gap:9px;flex-wrap:wrap}
+.goal-task-scope .textbtn{min-height:40px;padding:3px 0;font-size:12px}
+.task-goal-source,.task-date-evidence{display:grid;gap:4px;min-width:0;background:#eff2e5;border:1px solid #cad7be;border-radius:9px;padding:8px 10px;overflow-wrap:anywhere;color:#355c47}
+.task-goal-source>strong,.task-date-evidence>strong{font-size:14px}.task-goal-source small,.task-date-evidence span{font-size:12px}
+.task-goal-source .textbtn{text-align:left;min-height:44px;justify-self:start}
+.goal-linked-peek{display:grid;gap:7px;overflow-wrap:anywhere}.goal-linked-peek p{white-space:pre-wrap;margin:0}.goal-linked-peek .wide{margin-top:10px}
+
+.day-focus-header>.calendar-focus-shortcut{display:grid;justify-content:stretch;gap:2px;border:0;border-radius:7px;background:#f1f4e8;padding:3px 2px;text-align:center;min-height:44px;color:#355d49}.day-focus-header>.calendar-focus-shortcut>span{white-space:normal;overflow-wrap:anywhere}
+
+/* R4 same-round sparse-list correction: leave original task order/geometry intact.
+   The summary is after the full short list, not another hero or overlay. */
+.task-queue-tail{display:flex;flex-direction:column;min-width:0;margin-top:9px;padding:12px 13px 0;border:1px solid #d2c5a7;border-radius:13px;background:#f6f1e2 repeating-linear-gradient(7deg,#ad966b06 0 1px,transparent 1px 5px);overflow:hidden;color:#355949;isolation:isolate}
+.queue-tail-head{display:flex;justify-content:space-between;align-items:flex-start;gap:7px}
+.queue-tail-head h2{margin:0;font-size:15px;line-height:1.32;color:#2b473c;letter-spacing:0;font-weight:750}
+.queue-tail-head p{font-size:12px;margin:3px 0 0;line-height:1.3;color:#566a5c}
+.queue-tail-head>svg{color:#698775;margin-top:3px}
+.queue-tail-counts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:10px 0 7px;padding:0;gap:6px}
+.queue-tail-counts>div{display:grid;align-content:start;gap:2px;padding:8px 6px;border-radius:8px;border:1px solid #d3d5bd;background:#faf7ea;min-width:0}
+.queue-tail-counts dt{font-size:12px;color:#536854}
+.queue-tail-counts dd{margin:0;font-size:21px;line-height:1.15;font-weight:700;color:#345d49;font-variant-numeric:tabular-nums}
+.queue-tail-next{display:flex;gap:8px;align-items:center;justify-content:space-between;width:100%;min-height:48px;padding:7px 2px;text-align:left;border:0;border-top:1px solid #d9d5bd;background:transparent;color:#315d49}
+.queue-tail-next>span:first-child{display:grid;gap:3px;min-width:0}.queue-tail-next small{font-size:12px;color:#566a5c}.queue-tail-next strong{font-size:14px;overflow-wrap:anywhere}.queue-next-count{display:flex;align-items:center;gap:4px;font-size:12px;flex-shrink:0}
+.queue-tail-note,.queue-tail-caution{margin:5px 0 3px;font-size:12px;line-height:1.5;overflow-wrap:anywhere}.queue-tail-caution{color:#775638}
+.queue-tail-paper{position:relative;flex:1 1 38px;min-height:34px;max-height:145px;min-width:0;margin:2px -13px 0;overflow:hidden;pointer-events:none}
+.queue-tail-paper>svg{position:absolute;inset:auto 0 0;width:100%;height:100%;display:block}
+@media(max-width:680px){
+ .task-area>.task-queue-tail{flex:1 0 auto}
+ .task-area:has(>.task-queue-tail)>.chrono:has(>.empty:only-child){flex:0 0 auto;min-height:110px}
+}
+@media(max-width:360px){.task-queue-tail{padding:9px 10px 0}.queue-tail-counts{gap:4px}.queue-tail-counts>div{padding:6px 4px}.queue-tail-counts dt{font-size:11px}.queue-tail-paper{margin-inline:-10px;max-height:75px}}
+@media(min-width:681px){.task-queue-tail{max-width:720px}.queue-tail-paper{min-height:50px;max-height:68px}}
+
+/* R5: contextual continuation after a genuinely sparse date range.
+   Not another task list; real dates jump through the existing date navigator. */
+.day-route-tail{display:flex;flex-direction:column;min-width:0;margin-top:9px;padding:12px 13px 0;border:1px solid #d2c5a7;border-radius:13px;background:#f6f1e2 repeating-linear-gradient(7deg,#ad966b06 0 1px,transparent 1px 5px);overflow:hidden;color:#355949;isolation:isolate}
+.day-route-points{display:grid;gap:4px;margin-top:8px}
+.day-route-waypoint{display:flex;align-items:center;justify-content:space-between;gap:9px;min-height:55px;min-width:0;width:100%;border:1px solid #d3d5bd;border-radius:9px;background:#faf7ea;color:#315d49;text-align:left;padding:7px 9px}
+.day-route-waypoint:hover{background:#edf2e2}
+.day-route-date{min-width:0;display:grid;gap:2px}
+.day-route-date small{font-size:12px;color:#566a5c;line-height:1.3;overflow-wrap:anywhere}
+.day-route-date strong{font-size:14px;line-height:1.4;overflow-wrap:anywhere}
+.day-route-count{display:flex;gap:4px;align-items:center;font-size:12px;flex:none;white-space:nowrap}
+.day-route-tail>.queue-tail-note,.day-route-tail>.queue-tail-caution{margin-top:7px}
+.date-scope-controls .task-lunar-date{overflow-wrap:anywhere;line-height:1.35}
+@media(max-width:680px){
+ .task-area>.day-route-tail{flex:1 0 auto}
+ .task-area:has(>.day-route-tail)>.chrono:has(>.empty:only-child){flex:0 0 auto;min-height:110px}
+ .day-route-tail>.queue-tail-paper{max-height:160px}
+}
+@media(max-width:360px){.day-route-tail{padding:9px 10px 0}.day-route-waypoint{padding:6px 7px;min-height:51px}.day-route-tail>.queue-tail-paper{max-height:75px}}
+@media(min-width:681px){.day-route-tail{max-width:720px}.day-route-tail>.queue-tail-paper{min-height:50px;max-height:68px}}
+
+/* R5 same-round real QA: future-first, no unpainted gap below the decorative
+   footer, and desktop waypoints fit the existing content width. */
+@media(max-width:680px){.day-route-tail>.queue-tail-paper{margin-top:auto;max-height:none}}
+@media(max-width:360px){.day-route-tail>.queue-tail-paper{flex:1 0 34px;min-height:34px;max-height:75px}}
+@media(min-width:681px){.day-route-tail{max-width:none}.day-route-points{grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:7px}.day-route-tail>.queue-tail-paper{flex:0 0 50px;min-height:50px;max-height:50px}}
