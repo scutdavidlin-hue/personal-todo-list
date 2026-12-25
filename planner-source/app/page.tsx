@@ -155,7 +155,7 @@ export default function Page(){
   }).then(rows=>{if(valid&&ticket.current===epoch){setTasks(rows);hasTasks.current=true;setTaskState(taskReadState(rows))}}).catch(e=>{
    if(!valid||ticket.current!==epoch)return;
    setTaskState((hasTasks.current?'显示上次同步结果，':'')+'任务未能读取：'+errText(e));
-   if(authError(e)){setFault(errText(e));setStatus('login')}
+   if(authError(e)&&!hasTasks.current){setFault(errText(e));setStatus('login')}
   }).finally(()=>{if(ticket.current===epoch)reading.current=false});
   return()=>{valid=false};
  },[status,refreshTick,taskReadTick]);
@@ -266,7 +266,7 @@ export default function Page(){
  function returnGoals(){setTasksGoalId('');restoreGoalScroll.current=true;switchView('goals')}
 
  function switchView(v:View){if(view===v)return;if(task||goal||event||agendaOpen)close();setView(v);if(scrollPane.current)scrollPane.current.scrollTop=0;if(window.scrollY!==0)window.scrollTo({top:0,behavior:'instant'})}
- async function operate(action:(c:Bridge)=>Promise<string>,closeAfter=true,onFailure?:(message:string)=>void,readAfter:'task'|'goal'|'local'='task'){
+ async function operate(action:(c:Bridge)=>Promise<string>,closeAfter=true,onFailure?:(message:string)=>void,readAfter:'task'|'goal'|'local'='task',reauthOnFailure=false){
   const c=bridge.current;if(!c||operation.current||status!=='ready')return;
   operation.current=true;setBusy(true);setFault('');
   const restartRead=readAfter!=='goal'&&reading.current;
@@ -274,7 +274,7 @@ export default function Page(){
   if(readAfter!=='goal'){++ticket.current;reading.current=false;if(reconcile.current){clearTimeout(reconcile.current);reconcile.current=null}}
   let committed=false;
   try{const message=await action(c);committed=true;if(closeAfter)close();setToast(message);if(readAfter==='goal')setGoalReadTick(n=>n+1)}
-  catch(e){if(onFailure)onFailure(errText(e));else{setFault(errText(e));setToast('未完成：'+errText(e))}if(authError(e)){setFault(errText(e));setStatus('login')}}
+  catch(e){if(onFailure)onFailure(errText(e));else{setFault(errText(e));setToast('未完成：'+errText(e))}if(authError(e)&&(!onFailure||reauthOnFailure)){setFault(errText(e));setStatus('login')}}
   finally{
    operation.current=false;setBusy(false);
    if(restartRead||queuedRead||(committed&&readAfter==='task')){reconcile.current=setTimeout(()=>{reconcile.current=null;setTaskReadTick(n=>n+1)},400)}
@@ -298,7 +298,7 @@ export default function Page(){
    setFollowUpSave(v=>v?.status==='retry'?{...v,checked:true}:v);
    if(linkResult)return linkResult.message+([newSave,editSave,followUpSave].some(write=>write?.status==='retry')?'；其他待确认请求已允许原请求重试':'');
    return '已核对现有任务；仅可重试原请求';
-  },false,error=>setToast('核对未完成：'+error),'local');
+  },false,error=>setToast('核对未完成：'+error),'local',Boolean(completionCheck||linkCheck));
  }
  function retryPendingLink(){
   if(!linkCheck||operation.current||status!=='ready')return;
@@ -308,7 +308,7 @@ export default function Page(){
    const rows=await c.tasks();setTasks(rows);hasTasks.current=true;setTaskState(taskReadState(rows));
    if(!rows.readCompleteness?.links||!goalLinkReadback(rows,check).verified)throw new Error('关联尚未核实，请刷新核对。');
    c.forgetLink?.();setLinkCheck(null);return '已关联原任务，没有重复新建';
-  },false,error=>setToast('关联未完成：'+error),'local');
+  },false,error=>setToast('关联未完成：'+error),'local',true);
  }
  function showVerifiedCreate(t:Task,id:string,linked:boolean){
   // A successful readback, not an optimistic placeholder. Keep richer metadata if the row already exists.
@@ -420,7 +420,7 @@ export default function Page(){
      if(done&&!partial)setJustDone({...t,done,...completion});else if(justDone?.id===t.id)setJustDone(null);
      return partial?(done?'任务已完成，日历待同步':'任务已恢复，日历待同步'):(done?'已在 Google Tasks 标记完成':'已恢复待办');
     } finally {setPendingToggle(null)}
-   },false,error=>{const check={id:t.id,title:t.title,done,error,date:t.scheduledDate||t.date};bridge.current?.rememberCompletion?.(check);setCompletionCheck(check)});
+   },false,error=>{const check={id:t.id,title:t.title,done,error,date:t.scheduledDate||t.date};bridge.current?.rememberCompletion?.(check);setCompletionCheck(check)},'task',true);
   }
  }
  function selectDate(d:string){setDay(d);setMonth(d.slice(0,7))}

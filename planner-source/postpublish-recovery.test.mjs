@@ -39,7 +39,7 @@ test('reauth preserves only owner-bound unresolved completion receipt, never rep
  const next=createPlannerBridge();await next.session(); assert.deepEqual(next.pendingCompletion(),{id:task.id,done:true,date:'2026-12-25'});
  user='other-owner';const other=createPlannerBridge();await other.session();assert.equal(other.pendingCompletion(),null);
  user='fixture-owner';next.forgetCompletion();assert.equal(next.pendingCompletion(),null);assert.equal(writes.length,0);
- assert.match(page,/if\(authError\(e\)\)\{setFault\(errText\(e\)\);setStatus\('login'\)\}/);
+ assert.match(page,/if\(authError\(e\)&&\(!onFailure\|\|reauthOnFailure\)\)\{setFault\(errText\(e\)\);setStatus\('login'\)\}/);
 });
 test('goal recovery uses same verified task, no duplicate or overwrite even with concurrent association',async()=>{
  const b=createPlannerBridge();await b.session();writes=[];links=[];
