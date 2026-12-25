@@ -1,0 +1,10 @@
+type TaskLike={id:string,title:string,date:string,scheduledDate?:string,time?:string,done?:boolean,goal?:string,completedAt?:string,completedDate?:string};
+type GoalLike={id:string,next:string};
+type Write={draft:TaskLike};
+type Pending={id:string};
+type LinkCheck={id:string,goalId:string};
+export function indexGoalTasks<T extends TaskLike>(tasks:T[]):Map<string,T[]>;
+export function goalRelationUncertain(goalId:string,state?:{tasks?:TaskLike[],newSave?:Write|null,editSave?:Write|null,followUpSave?:Write|null,completionCheck?:Pending|null,pendingToggle?:Pending|null,linkCheck?:LinkCheck|null}):boolean;
+export function goalTaskSummary<T extends TaskLike>(goalId:string,index:Map<string,T[]>,readState:string,uncertain?:boolean):{pending:T[],completed:T[],settled:boolean,readAny:boolean};
+export function goalStepKind(goal:GoalLike,summary:{pending:TaskLike[],completed:TaskLike[],settled:boolean},linkCheck?:LinkCheck|null):'review'|'many'|'one'|'hold'|'repeat'|'new';
+export function goalLinkReadback(rows:TaskLike[],linkCheck:LinkCheck):{verified:boolean,message:string};

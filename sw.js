@@ -1,4 +1,6 @@
-const CACHE_NAME = "personal-os-shell-planner-20261222-fast-interactions-v2-calendar-format";
+const CACHE_NAME = "personal-os-shell-planner-20261225-r5-aac070092d58";
+// Keep exactly the previously published shell for still-open old clients.
+const PREVIOUS_CACHE_NAME = "personal-os-shell-planner-20261222-fast-interactions-v2-calendar-format";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -21,14 +23,14 @@ const APP_SHELL = [
   "./planner/task-editor-core.mjs",
   "./planner/follow-up-core.mjs",
   "./planner/goal-periods.mjs",
-  "./planner/planner-assets/static/chunks/11df5a91-c22ab9204981639e.js",
-  "./planner/planner-assets/static/chunks/146-831c37dc12071ac1.js",
-  "./planner/planner-assets/static/chunks/app/layout-4d16037507081ae9.js",
-  "./planner/planner-assets/static/chunks/app/page-55c7daeab1c63415.js",
-  "./planner/planner-assets/static/chunks/main-app-2dad41b8fcd43646.js",
+  "./planner/planner-assets/static/chunks/86c61396-2a6677427a417a92.js",
+  "./planner/planner-assets/static/chunks/936-60540a362891b8fe.js",
+  "./planner/planner-assets/static/chunks/app/layout-6e9133d978154290.js",
+  "./planner/planner-assets/static/chunks/app/page-ed0181d2b9093b55.js",
+  "./planner/planner-assets/static/chunks/main-app-73a19eca7752a09a.js",
   "./planner/planner-assets/static/chunks/polyfills-42372ed130431b0a.js",
-  "./planner/planner-assets/static/chunks/webpack-7e7c1656c28c97f8.js",
-  "./planner/planner-assets/static/css/39a95b700d1e3055.css",
+  "./planner/planner-assets/static/chunks/webpack-f98f580181e92b69.js",
+  "./planner/planner-assets/static/css/862db0530276466b.css",
 ];
 
 self.addEventListener("install", (event) => {
@@ -36,7 +38,7 @@ self.addEventListener("install", (event) => {
 });
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((key) => key.startsWith("personal-os-shell-") && key !== CACHE_NAME).map((key) => caches.delete(key)))).then(() => self.clients.claim()));
+  event.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((key) => key.startsWith("personal-os-shell-") && key !== CACHE_NAME && key !== PREVIOUS_CACHE_NAME).map((key) => caches.delete(key)))).then(() => self.clients.claim()));
 });
 
 async function networkFirst(request, fallbackPath) {
@@ -79,6 +81,15 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(caches.open(CACHE_NAME).then(async (cache) => {
       const hit = await cache.match(request);
       if (hit) return hit;
+      // Only immutable same-origin fingerprinted assets may be read from the
+      // last known shell; never reuse old navigation, bridge, OAuth or data.
+      try {
+        if ((await caches.keys()).includes(PREVIOUS_CACHE_NAME)) {
+          const prior = await caches.open(PREVIOUS_CACHE_NAME);
+          const oldAsset = await prior.match(request);
+          if (oldAsset) return oldAsset;
+        }
+      } catch { /* An unavailable previous cache must not prevent network loading. */ }
       const response = await fetch(request);
       if (response.ok) await cache.put(request, response.clone());
       return response;
