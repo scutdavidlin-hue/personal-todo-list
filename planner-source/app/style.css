@@ -656,3 +656,6 @@ body,.shell,.workspace{background-color:#f5edd9;color:#263c35}
 @media(max-width:680px){.day-route-tail>.queue-tail-paper{margin-top:auto;max-height:none}}
 @media(max-width:360px){.day-route-tail>.queue-tail-paper{flex:1 0 34px;min-height:34px;max-height:75px}}
 @media(min-width:681px){.day-route-tail{max-width:none}.day-route-points{grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:7px}.day-route-tail>.queue-tail-paper{flex:0 0 50px;min-height:50px;max-height:50px}}
+
+/* Keep recovery controls usable at the narrowest supported mobile width. */
+.action-dock .write-feedback button{min-width:44px;min-height:44px}

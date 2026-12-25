@@ -9,6 +9,8 @@ import {goalPeriodPatch,storedGoalPeriod} from './goal-periods.mjs';
 const ROOT='/personal-todo-list/';
 const KEY='personal-os-planner-return-v1';
 const GOAL_MARK='personal-os-planner-goal-v1';
+const COMPLETION_KEY='personal-os-planner-completion-recovery-v1:';
+const LINK_KEY='personal-os-planner-link-recovery-v1:';
 function requireConfig(){
  const client=new TaskCloudClient(window.TASK_SYNC_CONFIG||{});
  if(!client.isConfigured())throw Object.assign(new Error('正式连接配置未加载'),{code:'CONFIG'});
@@ -64,11 +66,14 @@ export function createPlannerBridge(){
   }
  }
  async function tasks(onCore){
-  const links=client.listTaskContextLinks().catch(()=>[]);
-  const schedules=client.listSchedules().catch(()=>({}));
+  const links=client.listTaskContextLinks().then(x=>Array.isArray(x)?x:null).catch(()=>null);
+  const schedules=client.listSchedules().then(x=>Array.isArray(x?.schedules)&&!x.hasMore&&!x.partial?x:null).catch(()=>null);
   const rows=await takeOpening('tasks')??await client.getTasks();
   if(typeof onCore==='function')onCore(taskRows(rows,[],{}));
-  return taskRows(rows,...await Promise.all([links,schedules]));
+  const [relation,placement]=await Promise.all([links,schedules]);
+  const result=taskRows(rows,relation||[],placement||{});
+  Object.defineProperty(result,'readCompleteness',{value:{links:relation!==null,schedules:placement!==null}});
+  return result;
  }
  function taskRows(rows,links,schedules){
   const star=readStars(owner);
@@ -84,6 +89,39 @@ export function createPlannerBridge(){
    time:schedule.get(t.id)?.scheduled_start?.slice(0,5)||t.time,projection:schedule.get(t.id)?.calendar_event_id||'',
    done:t.done,star:Object.hasOwn(star,t.id)?star[t.id]:t.priority==='high',goal:goalsByTask.get(t.id)||undefined
   }});
+ }
+ // Store only the unresolved operation identity in this tab across the normal
+ // OAuth redirect. Never persist task text, credentials, or replay a write.
+ function rememberCompletion(check){
+  if(!owner||!check?.id||typeof check.done!=='boolean')return;
+  try{sessionStorage.setItem(COMPLETION_KEY+owner,JSON.stringify({id:check.id,done:check.done,date:date(check.date)}))}catch{}
+ }
+ function pendingCompletion(){
+  if(!owner)return null;
+  try{const value=JSON.parse(sessionStorage.getItem(COMPLETION_KEY+owner)||'null');return value&&typeof value.id==='string'&&value.id&&typeof value.done==='boolean'?{id:value.id,done:value.done,date:date(value.date)}:null}catch{return null}
+ }
+ function forgetCompletion(){if(owner)try{sessionStorage.removeItem(COMPLETION_KEY+owner)}catch{}}
+ function rememberLink(check){
+  if(!owner||!check?.id||!check?.goalId)return;
+  try{sessionStorage.setItem(LINK_KEY+owner,JSON.stringify({id:check.id,goalId:check.goalId}))}catch{}
+ }
+ function pendingLink(){
+  if(!owner)return null;
+  try{const value=JSON.parse(sessionStorage.getItem(LINK_KEY+owner)||'null');return value&&typeof value.id==='string'&&value.id&&typeof value.goalId==='string'&&value.goalId?{id:value.id,goalId:value.goalId}:null}catch{return null}
+ }
+ function forgetLink(){if(owner)try{sessionStorage.removeItem(LINK_KEY+owner)}catch{}}
+ async function retryGoalLink(id,goalId){
+  if(!owner||!id||!goalId)throw new Error('原任务或目标未核实。');
+  const [rows,links,availableGoals]=await Promise.all([client.getTasks(),client.listTaskContextLinks(),goals()]);
+  if(!rows.some(t=>t.id===id&&t.status!=='cancelled')||!availableGoals.some(g=>g.id===goalId&&g.status!=='Completed')||!Array.isArray(links))throw new Error('原任务或目标未核实。');
+  const existing=links.find(l=>l.google_task_id===id);
+  if(existing?.goal_plan_id===goalId)return;
+  if(existing)throw new Error('原任务已有其他关联，不能覆盖。');
+  const u=await client.getUser();if(u?.id!==owner)throw new Error('账号已变化，请重新登录核对。');
+  // Conflict-ignore prevents a concurrent association from being overwritten.
+  await client.authenticatedRequest('/rest/v1/task_context_links?on_conflict=owner_id%2Cgoogle_task_id&select=*',{method:'POST',headers:{Prefer:'resolution=ignore-duplicates,return=representation'},body:JSON.stringify({google_task_id:id,goal_plan_id:goalId})},{retry:false});
+  const confirmed=await client.listTaskContextLinks();
+  if(!Array.isArray(confirmed)||!confirmed.some(l=>l.google_task_id===id&&l.goal_plan_id===goalId))throw new Error('目标关联尚未确认，未覆盖其他关联。');
  }
  async function calendar(from,to){
   return await takeOpening('calendar',from+'/'+to)??readCalendar(client,from,to);
@@ -154,5 +192,5 @@ export function createPlannerBridge(){
   const stored=readStars(owner);
   stored[id]=on;localStorage.setItem('personal-os-planner-stars-v1:'+owner,JSON.stringify(stored));
  }
- return {prime,session,account:()=>owner,login,tasks,calendar,saveTask,goals,saveGoal,complete:(id,on)=>on?client.completeTask(id,true,{fullResponse:true}):client.reopenTask(id,{fullResponse:true}),star};
+ return {prime,session,account:()=>owner,login,tasks,calendar,saveTask,goals,saveGoal,rememberCompletion,pendingCompletion,forgetCompletion,rememberLink,pendingLink,forgetLink,retryGoalLink,complete:(id,on)=>on?client.completeTask(id,true,{fullResponse:true}):client.reopenTask(id,{fullResponse:true}),star};
 }
