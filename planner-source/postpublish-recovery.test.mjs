@@ -58,3 +58,10 @@ test('goal link recovery survives same-owner reload without saving task text or 
  user='other-owner';const other=createPlannerBridge();await other.session();assert.equal(other.pendingLink(),null);
  user='fixture-owner';next.forgetLink();assert.equal(next.pendingLink(),null);
 });
+test('missing task and unresolved association offer explicit receipt-only dismissal after readback',()=>{
+ assert.match(page,/if\(!actual\)\{setCompletionCheck\(\{\.\.\.completionCheck,missing:true/);
+ assert.match(page,/function dismissCompletion\(\)\{if\(!completionCheck\?\.missing/);
+ assert.match(page,/bridge\.current\?\.forgetCompletion\?\.\(\);setCompletionCheck\(null\);setToast\('已停止核对；没有变更任务状态。'/);
+ assert.match(page,/function dismissLink\(\)\{if\(!linkCheck\?\.checked/);
+ assert.match(page,/bridge\.current\?\.forgetLink\?\.\(\);setLinkCheck\(null\);setToast\('已停止补关联；原任务和关联均未修改。'/);
+});

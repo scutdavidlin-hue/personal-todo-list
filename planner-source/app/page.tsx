@@ -89,8 +89,8 @@ export default function Page(){
  const [pendingToggle,setPendingToggle]=useState<{id:string,done:boolean}|null>(null);
  const [newSave,setNewSave]=useState<{draft:Task,status:'sending'|'retry',error?:string,checked?:boolean}|null>(null);
  const [editSave,setEditSave]=useState<{draft:Task,status:'sending'|'retry',error?:string,checked?:boolean}|null>(null);
- const [completionCheck,setCompletionCheck]=useState<{id:string,title:string,done:boolean,error:string,date:string}|null>(null);
- const [linkCheck,setLinkCheck]=useState<{id:string,goalId:string,title:string}|null>(null);
+ const [completionCheck,setCompletionCheck]=useState<{id:string,title:string,done:boolean,error:string,date:string,missing?:boolean}|null>(null);
+ const [linkCheck,setLinkCheck]=useState<{id:string,goalId:string,title:string,checked?:boolean}|null>(null);
  const [followUpSave,setFollowUpSave]=useState<{draft:Task,status:'sending'|'retry',error?:string,checked?:boolean}|null>(null);
  const queueSummary=useMemo(()=>taskQueueSummary(tasks,today),[tasks,today]);
  const queueSettled=taskState==='任务已同步'&&!newSave&&!editSave&&!followUpSave&&!completionCheck&&!pendingToggle;
@@ -286,13 +286,14 @@ export default function Page(){
    const rows=await c.tasks();setTasks(rows);hasTasks.current=true;setTaskState(taskReadState(rows));
    if(completionCheck){
     const actual=rows.find(row=>row.id===completionCheck.id);
-    if(!actual)throw new Error('仍未找到原任务，不能确认结果。');
+    if(!actual){setCompletionCheck({...completionCheck,missing:true,error:'已回读，但没有找到原任务。可停止核对，不代表任务已完成。'});return '未找到原任务；未再次写入';}
     c.forgetCompletion?.();setCompletionCheck(null);
     if(Boolean(actual.done)===completionCheck.done){if(actual.done)setJustDone(actual);return '已回读核实任务状态；没有再次写入';}
     return '已回读：原任务状态未改变。可重新操作';
    }
    const linkResult=linkCheck?(rows.readCompleteness?.links?goalLinkReadback(rows,linkCheck):{verified:false,message:'关联资料未读全，请先重新核对'}):null;
    if(linkResult?.verified){c.forgetLink?.();setLinkCheck(null)}
+   else if(linkCheck&&rows.readCompleteness?.links)setLinkCheck({...linkCheck,checked:true});
    setNewSave(v=>v?.status==='retry'?{...v,checked:true}:v);
    setEditSave(v=>v?.status==='retry'?{...v,checked:true}:v);
    setFollowUpSave(v=>v?.status==='retry'?{...v,checked:true}:v);
@@ -300,6 +301,8 @@ export default function Page(){
    return '已核对现有任务；仅可重试原请求';
   },false,error=>setToast('核对未完成：'+error),'local',Boolean(completionCheck||linkCheck));
  }
+ function dismissCompletion(){if(!completionCheck?.missing||operation.current||status!=='ready')return;bridge.current?.forgetCompletion?.();setCompletionCheck(null);setToast('已停止核对；没有变更任务状态。')}
+ function dismissLink(){if(!linkCheck?.checked||operation.current||status!=='ready')return;bridge.current?.forgetLink?.();setLinkCheck(null);setToast('已停止补关联；原任务和关联均未修改。')}
  function retryPendingLink(){
   if(!linkCheck||operation.current||status!=='ready')return;
   const check=linkCheck;
@@ -524,8 +527,8 @@ export default function Page(){
   {editSave&&<div className="follow-up-nudge write-feedback" role={editSave.status==='sending'?'status':'alert'}><div><strong>{editSave.status==='sending'?'正在保存任务修改…':editSave.error}</strong><span>{editSave.draft.title}</span></div>{editSave.status==='retry'&&<button className="subtle" disabled={busy||status!=='ready'} onClick={editSave.checked?()=>saveExistingEdit(editSave.draft):verifyPendingWrite}>{editSave.checked?'重试原修改':'刷新核对'}</button>}</div>}
   {followUpSave&&<div className="follow-up-nudge write-feedback" role={followUpSave.status==='sending'?'status':'alert'}><div><strong>{followUpSave.status==='sending'?'正在保存跟进待办…':'保存结果尚未确认'}</strong><span>{followUpSave.status==='sending'?'可以继续查看页面，确认后会提示。':followUpSave.error+'。本页保留了原内容，请勿重新新建。'}</span></div>{followUpSave.status==='retry'&&<button className="subtle" disabled={busy||status!=='ready'} onClick={followUpSave.checked?()=>saveFollowUp(followUpSave.draft):verifyPendingWrite}>{followUpSave.checked?'重试这条跟进':'刷新核对'}</button>}</div>}
   {status==='ready'&&justDone&&!newSave&&!editSave&&!followUpSave&&!completionCheck&&!linkCheck&&<div className="follow-up-nudge" role="status"><div><strong>已完成</strong><span>{justDone.title}</span></div><button className="subtle" disabled={busy||completionCheck?.id===justDone.id} onClick={()=>toggle(justDone,'done')}>撤销</button><button className="subtle" onClick={()=>nextTask(tasks.find(t=>t.id===justDone.id&&t.done)||justDone)}>安排下一步</button><button className="icon-button" aria-label="关闭完成提示" onClick={()=>setJustDone(null)}><Icon name="close" size={18}/></button></div>}
-  {completionCheck&&<div className="follow-up-nudge write-feedback" role="alert"><div><strong>任务状态待核对</strong><span>{completionCheck.title} · {completionCheck.error}</span></div><button className="subtle" disabled={busy||status!=='ready'} onClick={verifyPendingWrite}>刷新核对</button></div>}
-  {linkCheck&&<div className="follow-up-nudge write-feedback" role="alert"><div><strong>任务已保存 · 目标关联待核对</strong><span>{linkCheck.title}，请勿重复新建</span></div><button className="subtle" disabled={busy||status!=='ready'} onClick={verifyPendingWrite}>刷新核对</button><button className="subtle" disabled={busy||status!=='ready'} onClick={retryPendingLink}>补关联</button><button className="icon-button" onClick={()=>{const t=tasks.find(row=>row.id===linkCheck.id);if(t)setTask(editTask(t))}} aria-label="查看已保存任务"><Icon name="chevron"/></button></div>}
+  {completionCheck&&<div className="follow-up-nudge write-feedback" role="alert"><div><strong>任务状态待核对</strong><span>{completionCheck.title} · {completionCheck.error}</span></div><button className="subtle" disabled={busy||status!=='ready'} onClick={verifyPendingWrite}>刷新核对</button>{completionCheck.missing&&<button className="subtle" disabled={busy||status!=='ready'} onClick={dismissCompletion}>停止核对</button>}</div>}
+  {linkCheck&&<div className="follow-up-nudge write-feedback" role="alert"><div><strong>任务已保存 · 目标关联待核对</strong><span>{linkCheck.title}，请勿重复新建</span></div><button className="subtle" disabled={busy||status!=='ready'} onClick={verifyPendingWrite}>刷新核对</button><button className="subtle" disabled={busy||status!=='ready'} onClick={retryPendingLink}>补关联</button>{linkCheck.checked&&<button className="subtle" disabled={busy||status!=='ready'} onClick={dismissLink}>停止补关联</button>}<button className="icon-button" onClick={()=>{const t=tasks.find(row=>row.id===linkCheck.id);if(t)setTask(editTask(t))}} aria-label="查看已保存任务"><Icon name="chevron"/></button></div>}
   </section>}</div>
  <dialog ref={dlg} className={textEditorOpen?'task-editor':undefined} onCancel={e=>{e.preventDefault();requestClose()}} onClick={e=>{if(e.target===dlg.current&&!task)requestClose()}} aria-labelledby="dialog-title"><div className="dialog-inner"><button className="icon-button dismiss" aria-label="关闭" disabled={busy} onClick={requestClose}><Icon name="close"/></button>
  {task&&goalPeekId?<section className="goal-linked-peek" aria-label="关联目标详情"><span className="cal-kicker">任务的目标来源 · 只读</span><h2 id="dialog-title">{goalsById.get(goalPeekId)?.title||'目标详情尚未读取'}</h2>{goalsById.get(goalPeekId)?<><p>{periodLabel(goalsById.get(goalPeekId)!.period)} · {goalsById.get(goalPeekId)?.status==='Completed'?'已完成':'进行中的目标'}</p>{goalsById.get(goalPeekId)?.note&&<p>{goalsById.get(goalPeekId)?.note}</p>}{goalsById.get(goalPeekId)?.next&&<p>想做的下一步：{goalsById.get(goalPeekId)?.next}</p>}{goalSummaries.get(goalPeekId)&&<small>{goalSummaries.get(goalPeekId)?.settled?'待办':'已读待办'} {goalSummaries.get(goalPeekId)?.pending.length} · {goalSummaries.get(goalPeekId)?.settled?'已完成':'已读完成'} {goalSummaries.get(goalPeekId)?.completed.length}</small>}</>:<button className="subtle" disabled={busy} onClick={requestRefresh}>刷新核对目标</button>}<button type="button" className="primary wide" onClick={()=>setGoalPeekId('')}>返回原任务</button></section>:
