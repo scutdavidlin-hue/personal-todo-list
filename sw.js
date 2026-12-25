@@ -1,6 +1,6 @@
-const CACHE_NAME = "personal-os-shell-planner-20261225-recovery-442622b674ce";
+const CACHE_NAME = "personal-os-shell-planner-20261225-circle-26b7385e54fe";
 // Keep exactly the previously published shell for still-open old clients.
-const PREVIOUS_CACHE_NAME = "personal-os-shell-planner-20261225-r5-aac070092d58";
+const PREVIOUS_CACHE_NAME = "personal-os-shell-planner-20261225-recovery-442622b674ce";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -23,13 +23,13 @@ const APP_SHELL = [
   "./planner/task-editor-core.mjs",
   "./planner/follow-up-core.mjs",
   "./planner/goal-periods.mjs",
-  "./planner/planner-assets/static/css/05de4d1281cbe41a.css",
+  "./planner/planner-assets/static/css/4b41c4da67632e1d.css",
   "./planner/planner-assets/static/chunks/webpack-2f7276e52d2e3215.js",
   "./planner/planner-assets/static/chunks/4bd1b696-92152b0f5947070d.js",
   "./planner/planner-assets/static/chunks/794-3bebb44fc87ca728.js",
-  "./planner/planner-assets/static/chunks/main-app-02100da28138a520.js",
-  "./planner/planner-assets/static/chunks/app/layout-10e4071ab664219f.js",
-  "./planner/planner-assets/static/chunks/app/page-143706ea28c2ab19.js",
+  "./planner/planner-assets/static/chunks/main-app-4a48163efeca019e.js",
+  "./planner/planner-assets/static/chunks/app/layout-fbd27de591a484ac.js",
+  "./planner/planner-assets/static/chunks/app/page-e5e539a3bdf1cdd1.js",
   "./planner/planner-assets/static/chunks/polyfills-42372ed130431b0a.js",
 ];
 
