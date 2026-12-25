@@ -1,4 +1,6 @@
 const CACHE_NAME = "personal-os-shell-planner-20261225-r5-aac070092d58";
+// Keep exactly the previously published shell for still-open old clients.
+const PREVIOUS_CACHE_NAME = "personal-os-shell-planner-20261222-fast-interactions-v2-calendar-format";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -36,7 +38,7 @@ self.addEventListener("install", (event) => {
 });
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((key) => key.startsWith("personal-os-shell-") && key !== CACHE_NAME).map((key) => caches.delete(key)))).then(() => self.clients.claim()));
+  event.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((key) => key.startsWith("personal-os-shell-") && key !== CACHE_NAME && key !== PREVIOUS_CACHE_NAME).map((key) => caches.delete(key)))).then(() => self.clients.claim()));
 });
 
 async function networkFirst(request, fallbackPath) {
@@ -79,6 +81,15 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(caches.open(CACHE_NAME).then(async (cache) => {
       const hit = await cache.match(request);
       if (hit) return hit;
+      // Only immutable same-origin fingerprinted assets may be read from the
+      // last known shell; never reuse old navigation, bridge, OAuth or data.
+      try {
+        if ((await caches.keys()).includes(PREVIOUS_CACHE_NAME)) {
+          const prior = await caches.open(PREVIOUS_CACHE_NAME);
+          const oldAsset = await prior.match(request);
+          if (oldAsset) return oldAsset;
+        }
+      } catch { /* An unavailable previous cache must not prevent network loading. */ }
       const response = await fetch(request);
       if (response.ok) await cache.put(request, response.clone());
       return response;
