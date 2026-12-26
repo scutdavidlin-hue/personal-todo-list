@@ -659,3 +659,114 @@ body,.shell,.workspace{background-color:#f5edd9;color:#263c35}
 
 /* Keep recovery controls usable at the narrowest supported mobile width. */
 .action-dock .write-feedback button{min-width:44px;min-height:44px}
+
+/* Firefly mobile VI study R1 — preserve the established green/cream palette. */
+.view-tasks .task-focus-hero{
+ background:#fdf8e9;background-image:none;color:#24453e;
+ border:1px solid #cfc4aa;box-shadow:0 2px 0 #88735014;
+ display:flex;justify-content:space-between;gap:12px;align-items:center;
+ padding:12px 18px;margin-bottom:6px;border-radius:21px;min-height:86px;
+}
+.view-tasks .task-focus-hero h1{color:#24453e;letter-spacing:-.038em;font-weight:750;line-height:1.1}
+.view-tasks .task-focus-hero p,.view-tasks .task-focus-hero .eyebrow{color:#516b60}
+.view-tasks .task-focus-hero .task-focus-meta{font-size:13px;font-variant-numeric:tabular-nums;margin-top:5px}
+.task-focus-meta b{font-weight:700;color:#24453e}
+.view-tasks .task-focus-metric{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:0 0 auto;
+ width:66px;height:66px;border-radius:50%;background:#f7df9f;color:#24453e;gap:0;padding:0;
+ border:1px solid #d9bb78;font-variant-numeric:tabular-nums;
+}
+.view-tasks .task-focus-metric strong{font-size:29px;font-weight:750;line-height:1;color:#24453e;letter-spacing:-.055em}
+.view-tasks .task-focus-metric span{font-size:10px;font-weight:650;line-height:1.3;white-space:nowrap;color:#345b4c}
+.view-tasks .task-filters{background:#e8e0cc;border:1px solid #d6c9af;border-radius:24px;padding:3px;gap:2px}
+.view-tasks .task-filters button{border:0;border-radius:20px;color:#495d54;background:transparent;min-height:44px;font-weight:560}
+.view-tasks .task-filters button[aria-pressed=true]{background:#345f52;color:#fffaf0;box-shadow:0 1px 3px #1d403633}
+.view-tasks .task-area .chrono{border-radius:18px;overflow:hidden}
+.view-tasks .task-area .date-group h2{background:#f3ebd7;color:#34594d;font-variant-numeric:tabular-nums;font-weight:700;border-bottom:1px solid #d8cdb2}
+.view-tasks .task-area .task-link strong{font-weight:650;letter-spacing:-.012em}
+.view-tasks .task-area .task-check:before{border-color:#7b9385}
+.view-tasks .task-area .star:not(.selected){color:#6c8378}
+@media(max-width:680px){
+ .shell.view-tasks .planner-main>.task-focus-hero{padding:6px 12px;min-height:68px;gap:8px}
+ .view-tasks .task-focus-hero h1{font-size:25px}
+ .view-tasks .task-focus-hero .task-focus-meta{font-size:12px;margin-top:4px}
+ .view-tasks .task-focus-metric{width:56px;height:56px}
+ .view-tasks .task-focus-metric strong{font-size:25px}
+ .view-tasks .task-filters{margin-bottom:5px}
+ .view-tasks .rail nav button.selected{border-radius:21px;box-shadow:none}
+}
+@media(prefers-reduced-motion:reduce){.view-tasks .task-filters button{transition:none}}
+/* Sparse summary remains content-first; its illustration terminates the card. */
+@media(max-width:680px){
+ .view-tasks .task-queue-tail>.queue-tail-paper{margin-top:auto;max-height:none;min-height:40px;background:linear-gradient(180deg,transparent 25%,#ced6b923 72%,#a7bc9526 100%)}
+}
+@media(max-width:360px){.view-tasks .task-queue-tail>.queue-tail-paper{min-height:34px}}
+@media(min-width:681px){.view-tasks .task-queue-tail{max-width:none}}
+
+/* Firefly mobile VI R2: the calendar's operating focus is a date, not ornament. */
+.view-calendar .calendar-card{border-radius:19px;background:#fdf8e9}
+.view-calendar .calendar-month-title{display:flex;flex-wrap:wrap;gap:1px 6px;align-items:center;min-width:0}
+.view-calendar .calendar-month-title .cal-kicker{flex-basis:100%}
+.view-calendar .calendar-month-title h2{color:#24453e;letter-spacing:-.04em}
+.view-calendar .calendar-return-today{display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:18px;background:#f7df9f;color:#24453e;padding:3px 8px;min-height:44px;font-size:12px;font-weight:650;white-space:nowrap}
+.view-calendar .calendar-controls .segments{background:#e8e0cc;border:1px solid #d6c9af;border-radius:22px;padding:2px;gap:2px}
+.view-calendar .calendar-controls .segments button{min-height:44px;border-radius:20px;border:0;color:#495d54;background:transparent}
+.view-calendar .calendar-controls .segments button[aria-pressed=true]{background:#345f52;color:#fffaf0}
+.view-calendar .calendar-grid.dates button{border-radius:10px}
+.view-calendar .calendar-grid.dates button[aria-pressed=true]{background:#345f52;color:#fffbeb;border-color:#345f52}
+.view-calendar .calendar-grid.dates button[aria-pressed=true] .date-number,.view-calendar .calendar-grid.dates button[aria-pressed=true] .date-lunar{color:#fffbeb}
+.view-calendar .calendar-grid.dates button.anchor:not([aria-pressed=true]){background:#f7df9f;border:1px solid #d9bb78;color:#24453e}
+.view-calendar .calendar-grid.dates button[aria-pressed=true] .e-dot{background:#ffd686}
+.view-calendar .calendar-grid.dates button[aria-pressed=true] .t-dot{background:#c2e1ca}
+.view-calendar .day-focus{border-radius:18px;background:#fdf8e9;gap:4px}
+.view-calendar .day-focus-header>.calendar-focus-shortcut{border-radius:16px;background:#dce8d7;color:#24453e;min-height:44px}
+.view-calendar .day-focus-header>.calendar-focus-shortcut strong{color:#24453e}
+.view-calendar .day-focus-header>.calendar-focus-shortcut span{color:#355d49}
+.view-calendar .day-focus-header .icon-button{min-height:44px}
+@media(max-width:680px){
+ .view-calendar .calendar-toolbar{gap:4px}
+ .view-calendar .calendar-return-today{padding:0 6px}
+ .view-calendar .calendar-month-title{gap:0px 4px}
+ .view-calendar .calendar-month-title h2{font-size:19px}
+ .view-calendar .calendar-controls .segments button{min-width:29px;padding:0 5px}
+}
+@media(max-width:360px){
+ .view-calendar .calendar-month-title .cal-kicker{display:none}
+ .view-calendar .calendar-month-title h2{font-size:16px}
+ .view-calendar .calendar-controls .segments button{min-width:27px}
+ .view-calendar .calendar-return-today{font-size:11px;padding:0 4px}
+}
+
+.view-calendar .calendar-return-today{min-width:44px}
+
+/* Firefly mobile VI R3: date, verified status and the next action are the focus. */
+.view-goals .goal-grid{gap:8px}
+.view-goals .goal-card{padding:11px 15px 10px;border-radius:19px}
+.view-goals .goal-meta{gap:6px;flex-wrap:wrap}
+.view-goals .goal-meta-label{font-weight:660;color:#34594d;font-variant-numeric:tabular-nums}
+.view-goals .goal-state-pill{font-size:11px;color:#496558;background:#e5eadb;border-radius:12px;padding:4px 7px;white-space:nowrap}
+.view-goals .goal-state-done{background:#f7df9f;color:#365449}
+.view-goals .goal-card h2{margin:4px 0 0;font-size:18px;letter-spacing:-.018em;line-height:1.35;overflow-wrap:anywhere}
+.view-goals .goal-card .goal-note{margin:5px 0 0;line-height:1.4}
+.view-goals .goal-task-summary{margin-top:7px;padding:6px 8px;border:0;background:#eef1e3}
+.view-goals .goal-card .next-step{margin-top:8px;padding-top:6px}
+.view-goals .goal-card .next-step p{margin:2px 0 0;font-size:14px}
+.view-goals .goal-card .next-step button{padding:4px 0;color:#345f52}
+.view-goals .goal-card .goal-all-task-btn{color:#345f52}
+.view-goals .goal-card-pinned{border-color:#b4a06a;box-shadow:inset 3px 0 #e4bd66}
+@media(max-width:680px){.view-goals .goal-card{padding:9px 12px 8px}.view-goals .goal-meta .mini{width:28px;height:28px;flex:0 0 28px}.view-goals .goal-meta .mini svg{width:17px;height:17px}.view-goals .goal-card h2{font-size:17px}.view-goals .goal-meta .goal-card-actions .icon-button{min-width:44px;min-height:44px}.view-goals .goal-card .next-step button{min-height:44px}}
+/* Firefly mobile VI R4: distinguish unavailable from genuinely empty. */
+.view-tasks .read-empty{padding:22px 14px;gap:7px;color:#4d6052}
+.view-tasks .read-empty strong{color:#234f42;font-size:17px}
+.view-tasks .read-empty[data-kind=uncertain],.view-tasks .read-empty[data-kind=loading]{background:#eef1e3;border-radius:12px}
+.view-tasks .day-route-tail[data-settled=false]{flex:0 0 auto;min-height:0;padding-bottom:12px}
+.view-goals .goal-read-panel{display:flex;grid-column:1/-1;align-items:flex-start;gap:11px;background:#eef1e3;border:1px solid #c8d5c0;border-radius:14px;padding:15px;margin:0;color:#355949}
+.view-goals .goal-read-panel>svg{flex:none;margin-top:2px}
+.view-goals .goal-read-panel>div{display:grid;gap:6px;min-width:0}
+.view-goals .goal-read-panel strong{font-size:17px}
+.view-goals .goal-read-panel span{font-size:13px;line-height:1.45;overflow-wrap:anywhere}
+.view-goals .goal-grid:has(>.goal-read-panel:only-child){align-content:start}
+/* The same refresh action is used across all three pages; no duplicated buttons. */
+.shell .sync-strip .textbtn{min-height:44px;min-width:44px;display:inline-flex;align-items:center;justify-content:center;padding:4px 7px}
+
+/* R5: keep read-back context visible without blocking the original task. */
+.goal-peek-sync{display:grid;gap:5px;background:#eff2e5;border:1px solid #cad7be;border-radius:10px;padding:8px 10px;color:#526849}.goal-peek-sync .subtle,.goal-task-scope .textbtn{min-height:44px}.goal-peek-sync small{line-height:1.4}.view-goals .goal-state-pill{white-space:normal;overflow-wrap:anywhere}

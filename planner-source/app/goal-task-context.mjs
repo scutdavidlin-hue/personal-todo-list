@@ -14,11 +14,11 @@ export function goalTaskSummary(goalId,index,readState,uncertain=false){
  const pending=rows.filter(t=>!t.done).sort((a,b)=>(a.scheduledDate||a.date||'9999').localeCompare(b.scheduledDate||b.date||'9999')||(a.time||'99').localeCompare(b.time||'99'));
  return {pending,completed:orderCompletedTasks(rows),settled:readState==='任务已同步'&&!uncertain,readAny:rows.length>0||readState==='任务已同步'};
 }
-export function goalStepKind(goal,summary,linkCheck){
+export function goalStepKind(goal,summary,linkCheck,goalFresh=true){
  if(linkCheck?.goalId===goal.id)return 'review';
  if(summary.pending.length>1)return 'many';
  if(summary.pending.length===1)return 'one';
- if(!summary.settled)return 'hold';
+ if(!summary.settled||!goalFresh)return 'hold';
  if(goal.next&&summary.completed.some(t=>t.title.trim()===goal.next.trim()))return 'repeat';
  return 'new';
 }
