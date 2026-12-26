@@ -6,7 +6,11 @@ const read=name=>readFileSync(new URL(name,import.meta.url),'utf8');
 test('weather replaces the duplicate day panel without removing calendar or task interactions',()=>{
  const page=read('./app/page.tsx');
  assert.match(page,/<WeatherCard\/>/);
- assert.doesNotMatch(page,/className="calendar-events-trigger"|回到今天/);
+ assert.doesNotMatch(page,/className="calendar-events-trigger"/);
+ // The new return control lives in the toolbar only when viewing a different day.
+ // Do not revive the duplicate day panel or its always-present action.
+ assert.equal((page.match(/aria-label="回到今天"/g)||[]).length,1);
+ assert.match(page,/day!==today&&<button type="button" className="calendar-return-today" onClick=\{\(\)=>selectDate\(today\)\} aria-label="回到今天"/);
  assert.match(page,/onClick=\{\(\)=>selectDate\(d\)\}/);assert.match(page,/onClick=\{\(\)=>openTasksDate\(day\)\}/);
  assert.match(page,/hidden=\{view!=='calendar'\}/);
  const css=read('./app/style.css');

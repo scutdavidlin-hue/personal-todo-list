@@ -15,6 +15,7 @@ import {indexGoalTasks,goalRelationUncertain,goalTaskSummary,goalStepKind,goalLi
 import {formatPlannerDate} from './planner-date.mjs';
 import {taskQueueSummary,showTaskQueueSummary} from './task-queue-summary.mjs';
 import {dateWaypoints,showDateWaypoints} from './date-waypoints.mjs';
+import {taskEmptyState,goalReadPresentation,goalStatusLabel,goalContextFresh,linkedDraftBlock} from './read-state.mjs';
 import {TASK_TITLE_LIMIT,normalizeTitle,titleLength,splitTitleOverflow,taskChanges,canSaveTitle} from '../public/task-editor-core.mjs';
 
 import {snapshotPrevious,validFollowUpDate,type Previous} from '../public/follow-up-core.mjs';
@@ -99,7 +100,7 @@ export default function Page(){
  const goalsById=useMemo(()=>new Map(goals.map(g=>[g.id,g])),[goals]);
  const goalSummaries=useMemo(()=>new Map(goals.map(g=>[g.id,goalTaskSummary(g.id,goalIndex,taskState,goalRelationUncertain(g.id,{tasks,newSave,editSave,followUpSave,completionCheck,pendingToggle,linkCheck}))])),[goals,goalIndex,taskState,tasks,newSave,editSave,followUpSave,completionCheck,pendingToggle,linkCheck]);
  const scopedGoal=goalsById.get(tasksGoalId),scopeSummary=goalSummaries.get(tasksGoalId);
- const scopedGoalCanAdd=Boolean(scopedGoal&&scopedGoal.status!=='Completed'&&scopeSummary?.settled&&!newSave&&!followUpSave&&!linkCheck);
+ const scopedGoalCanAdd=Boolean(goalContextFresh(goalState,scopedGoal)&&scopedGoal&&scopedGoal.status!=='Completed'&&scopeSummary?.settled&&!newSave&&!followUpSave&&!linkCheck);
  useEffect(()=>{
   setMounted(true);
   if('serviceWorker' in navigator)void navigator.serviceWorker.register('/personal-todo-list/sw.js',{updateViaCache:'none'}).catch(()=>{});
@@ -163,7 +164,7 @@ export default function Page(){
   if(status!=='ready'||!bridge.current)return;
   if(goalRead.current.refresh===refreshTick&&goalRead.current.write===goalReadTick&&Date.now()-goalRead.current.at<60000)return;
   let valid=true;setGoalState('正在读取备忘…');
-  void bridge.current.goals().then(rows=>{if(valid){goalRead.current={at:Date.now(),refresh:refreshTick,write:goalReadTick};setGoals(rows);setGoalState('')}}).catch(e=>{if(valid)setGoalState('暂未读取到目标备忘：'+errText(e))});
+  void bridge.current.goals().then(rows=>{if(valid){goalRead.current={at:Date.now(),refresh:refreshTick,write:goalReadTick};setGoals(rows);setGoalState('');if(task&&!task.id&&task.goal){const goalId=task.goal;setFault(old=>/^(目标资料尚未同步|未能核对目标的最新状态|目标已完成|未找到关联目标)/.test(old)?linkedDraftBlock(goalId,rows)||'':old)}}}).catch(e=>{if(valid)setGoalState('暂未读取到目标备忘：'+errText(e))});
   return()=>{valid=false};
  },[status,refreshTick,goalReadTick]);
  useEffect(()=>{if(!toast)return;const tm=setTimeout(()=>setToast(''),2300);return()=>clearTimeout(tm)},[toast]);
@@ -357,6 +358,21 @@ export default function Page(){
    setNewSave(null);if(!result.linked&&input.goal){const check={id:result.confirmedCreate,goalId:input.goal,title:input.title};c.rememberLink?.(check);setLinkCheck(check)};return result.linked?'新任务已保存':'任务已保存，但未关联到长期目标。请勿重复新建。';
   },false,error=>setNewSave({draft:input,status:'retry',error}));
  }
+ async function checkGoalThenSave(draft:Task){
+  const c=bridge.current;if(!c||operation.current||status!=='ready'||!draft.goal)return;
+  operation.current=true;setBusy(true);setFault('');
+  let allowed=false;
+  try{
+   const rows=await c.goals();
+   setGoals(rows);setGoalState('');
+   const block=linkedDraftBlock(draft.goal,rows);
+   if(block)setFault(block);else allowed=true;
+  }catch(e){
+   setGoalState('暂未读取到目标备忘：'+errText(e));
+   setFault('未能核对目标的最新状态，原草稿仍保留。请刷新核对后再保存。');
+  }finally{operation.current=false;setBusy(false)}
+  if(allowed)saveNewTask(draft);
+ }
  function saveTask(e:React.FormEvent){
   e.preventDefault();if(!task||composing)return;
   if(!canSaveTitle(task)){setFault('任务名称最多 500 字。可以把超出部分移到备注，文字不会丢。');titleRef.current?.focus();return}
@@ -369,7 +385,9 @@ export default function Page(){
    if(editSave){setFault('请先处理前一次任务修改的保存结果。');return}
    saveExistingEdit(t);return
   }
+  if(t.goal&&!goalContextFresh(goalState,goalsById.get(t.goal))){setFault('目标资料尚未同步。请查看关联目标并刷新核对后再保存，原内容仍保留。');return}
   if(newSave||followUpSave||(t.goal&&linkCheck)){setFault('上一条新任务或目标关联的结果还未确认，请先核对原记录。');return}
+  if(t.goal){void checkGoalThenSave(t);return}
   saveNewTask(t);
  }
  function saveGoal(e:React.FormEvent){
@@ -385,7 +403,7 @@ export default function Page(){
 
  function step(g:Goal){
   const summary=goalSummaries.get(g.id)||goalTaskSummary(g.id,goalIndex,taskState);
-  const kind=goalStepKind(g,summary,linkCheck);
+  const kind=goalStepKind(g,summary,linkCheck,goalContextFresh(goalState,g));
   if(kind==='review'){const stored=tasks.find(t=>t.id===linkCheck?.id);if(stored){close();setTask(editTask(stored))}else requestRefresh();return}
   if(kind==='many'){openGoalTasks(g);return}
   if(kind==='one'){close();setTask(editTask(summary.pending[0]));return}
@@ -452,7 +470,7 @@ export default function Page(){
     {canSeeLayout&&<WeatherCard/>}
    </header>
    {status==='ready'&&bridge.current?.account()&&<DailyRoutine key={bridge.current.account()} account={bridge.current.account()} date={today}/>}
-  </section>:<div className="heading planner-heading live-heading"><div><div className="eyebrow"><i aria-hidden="true"/> {view==='tasks'?'和时间做朋友':'给长远留一页'}</div><h1>{titles[view]}</h1><p>{desc[view]}</p></div><div className="hero-art"><svg className="header-logo" viewBox="0 0 100 100" aria-hidden="true"><path fill="#fff1d5" d="M50 8a42 42 0 0 0-38 36Q35 36 50 50Zm0 42L92 38A42 42 0 0 1 50 92ZM8 52A42 42 0 0 0 40 92Q35 69 50 50Z"/><circle cx="77" cy="22" r="8" fill="#ffc14c"/></svg></div></div>}
+  </section>:<div className={'heading planner-heading live-heading'+(view==='tasks'&&!tasksDate&&!tasksGoalId&&status==='ready'?' task-focus-hero':'')}><div><div className="eyebrow"><i aria-hidden="true"/> {view==='tasks'?'和时间做朋友':'给长远留一页'}</div><h1>{titles[view]}</h1>{view==='tasks'&&!tasksDate&&!tasksGoalId&&status==='ready'&&hasTasks.current?<p className="task-focus-meta">今天 <b>{taskCounts.today}</b> <span aria-hidden="true">·</span> 星标 <b>{taskCounts.star}</b></p>:<p>{desc[view]}</p>}</div>{view==='tasks'&&!tasksDate&&!tasksGoalId&&status==='ready'&&hasTasks.current?<div className="task-overview task-focus-metric" aria-label="任务概览"><strong>{taskCounts.open}</strong><span>{queueSettled?'待办':'已读待办'}</span></div>:<div className="hero-art"><svg className="header-logo" viewBox="0 0 100 100" aria-hidden="true"><path fill="#fff1d5" d="M50 8a42 42 0 0 0-38 36Q35 36 50 50Zm0 42L92 38A42 42 0 0 1 50 92ZM8 52A42 42 0 0 0 40 92Q35 69 50 50Z"/><circle cx="77" cy="22" r="8" fill="#ffc14c"/></svg></div>}</div>}
 
   {!mounted&&<div className="calendar-layout entry-preview" aria-busy="true">
    <section className="calendar-card" aria-label="日历准备中">
@@ -466,9 +484,9 @@ export default function Page(){
   {status==='ready'&&<div className="sync-strip" data-settled={taskState==='任务已同步'&&calState==='Google Calendar 已同步'} role="status"><span>{taskState}</span>{view==='calendar'&&<span>{calState}</span>}<button className="textbtn" disabled={busy} onClick={requestRefresh}>刷新</button></div>}
   {canSeeLayout&&<div className="calendar-layout" hidden={view!=='calendar'}>
    <section className="calendar-card" aria-label="日历">
-    <div className="calendar-toolbar"><div><span className="cal-kicker">规划视图</span><h2>{monthLabel(month)}</h2></div><div className="calendar-controls"><div className="segments" aria-label="日历视图"><button aria-pressed={span==='month'} onClick={()=>setSpan('month')}>月</button><button aria-pressed={span==='week'} onClick={()=>setSpan('week')}>周</button></div><button className="icon-button prev" aria-label="上一段" onClick={()=>move(-1)}><Icon name="chevron" size={19}/></button><button className="icon-button" aria-label="下一段" onClick={()=>move(1)}><Icon name="chevron" size={19}/></button></div></div>
+    <div className="calendar-toolbar"><div className="calendar-month-title"><span className="cal-kicker">规划视图</span><h2>{monthLabel(month)}</h2>{day!==today&&<button type="button" className="calendar-return-today" onClick={()=>selectDate(today)} aria-label="回到今天">回今天</button>}</div><div className="calendar-controls"><div className="segments" aria-label="日历视图"><button aria-pressed={span==='month'} onClick={()=>setSpan('month')}>月</button><button aria-pressed={span==='week'} onClick={()=>setSpan('week')}>周</button></div><button className="icon-button prev" aria-label="上一段" onClick={()=>move(-1)}><Icon name="chevron" size={19}/></button><button className="icon-button" aria-label="下一段" onClick={()=>move(1)}><Icon name="chevron" size={19}/></button></div></div>
     <div className="calendar-grid weekday">{['一','二','三','四','五','六','日'].map(d=><span key={d}>周{d}</span>)}</div>
-    <div className={'calendar-grid dates '+(span==='week'?'week-only':'')}>{dates.map(({date:d,label,info})=>{const e=calendarView.key===range?eventsByCalendarDay.get(d)||[]:[],t=tasksByCalendarDay.get(d)||[];return <button key={d} aria-label={label+(info.lunar?'，农历'+info.lunar:'')+(info.term?'，'+info.term:'')+(calendarUnloaded||!hasTasks.current?'':', '+e.length+' 个日程，'+t.length+' 个任务')} aria-pressed={day===d} onClick={()=>selectDate(d)} className={(d.slice(0,7)===month?'':'outside ')+(d===today?'anchor':'')}><span className="date-number">{Number(d.slice(-2))}</span>{info.short&&<span aria-hidden="true" className={'date-lunar'+(info.term?' solar-term':'')}>{info.short}</span>}<span className="date-tags">{e.length>0&&<i className="e-dot" title="有日程"/>}{t.length>0&&<i className="t-dot" title="有任务"/>}</span></button>})}</div>
+    <div className={'calendar-grid dates '+(span==='week'?'week-only':'')}>{dates.map(({date:d,label,info})=>{const e=calendarView.key===range?eventsByCalendarDay.get(d)||[]:[],t=tasksByCalendarDay.get(d)||[];return <button key={d} aria-label={label+(info.lunar?'，农历'+info.lunar:'')+(info.term?'，'+info.term:'')+(calendarUnloaded||!hasTasks.current?'':', '+(calState==='Google Calendar 已同步'?'':'已读 ')+e.length+' 个日程，'+(queueSettled?'':'已读 ')+t.length+' 个任务')} aria-pressed={day===d} onClick={()=>selectDate(d)} className={(d.slice(0,7)===month?'':'outside ')+(d===today?'anchor':'')}><span className="date-number">{Number(d.slice(-2))}</span>{info.short&&<span aria-hidden="true" className={'date-lunar'+(info.term?' solar-term':'')}>{info.short}</span>}<span className="date-tags">{e.length>0&&<i className="e-dot" title="有日程"/>}{t.length>0&&<i className="t-dot" title="有任务"/>}</span></button>})}</div>
     <div className="legend"><span><i className="e-dot"/>日历日程</span><span><i className="t-dot"/>到期任务</span></div>
    </section>
    <section className="day-focus" aria-label="所选日期安排">
@@ -480,14 +498,14 @@ export default function Page(){
    <MonthNotes month={month} today={today} family={familyNotes}/>
   </div>}
   {canSeeLayout&&view==='tasks'&&<div className="task-area">
-   {!tasksDate&&!tasksGoalId&&<div className="task-overview" aria-label="任务概览">{hasTasks.current?<><strong>{queueSettled?'待办':'已读待办'} {taskCounts.open}</strong><span>今天 {taskCounts.today} · 星标 {taskCounts.star}</span></>:<span>{taskState.includes('未能')?'任务暂未读到':'正在读任务'}</span>}</div>}
+   {!tasksDate&&!tasksGoalId&&!hasTasks.current&&<div className="task-overview" aria-label="任务概览"><span>{taskState.includes('未能')?'任务暂未读到':'正在读任务'}</span></div>}
 
    {tasksDate&&<section className="task-date-context" aria-label="日期范围"><div className="date-scope-controls"><button className="icon-button prev" aria-label="前一天" onClick={()=>openTasksDate(plus(tasksDate,-1))}><Icon name="chevron"/></button><div><strong>{fmt(tasksDate)}的安排</strong><small className="task-lunar-date">{selectedLunar.lunar?'农历'+selectedLunar.lunar+' · ':''}{selectedFocus.tasksSettled?'待办':'已读待办'}{selectedFocus.pending.length} · {selectedFocus.tasksSettled?'完成':'已读完成'}{selectedFocus.completed.length}</small></div><button className="icon-button" aria-label="后一天" onClick={()=>openTasksDate(plus(tasksDate,1))}><Icon name="chevron"/></button></div><div className="date-scope-links"><button type="button" className="textbtn" onClick={returnCalendar}>返回日历</button><button type="button" className="textbtn" onClick={clearTaskScope}>查看全部待办</button><button type="button" className="textbtn" aria-haspopup="dialog" onClick={()=>setAgendaOpen(true)}>{selectedFocus.calendarSettled?'日程':'已读日程'} {dateEvents.length} 项</button></div>{(!selectedFocus.tasksSettled||!selectedFocus.calendarSettled)&&<small role="status">资料未读全或有未确认的操作 · 以下为已读记录</small>}</section>}
-   {tasksGoalId&&<section className="goal-task-scope" aria-label="关联长期目标"><span className="cal-kicker">关联长期目标</span><strong>{scopedGoal?.title||'目标详情尚未读取'}</strong>{scopedGoal&&<span>{periodLabel(scopedGoal.period)}</span>}<span>{scopeSummary?.settled?'待办':'已读待办'} {scopeSummary?.pending.length||0} · {scopeSummary?.settled?'已完成':'已读完成'} {scopeSummary?.completed.length||0}</span>{!scopeSummary?.settled&&<small role="status">关联记录尚需核对；不可据此重复新建</small>}<div><button className="textbtn" onClick={returnGoals}>返回长期目标</button><button className="textbtn" onClick={clearTaskScope}>查看全部待办</button></div></section>}
+   {tasksGoalId&&<section className="goal-task-scope" aria-label="关联长期目标"><span className="cal-kicker">关联长期目标</span><strong>{scopedGoal?.title||'目标详情尚未读取'}</strong>{scopedGoal&&<span>{periodLabel(scopedGoal.period)} · {goalStatusLabel(scopedGoal.status,Boolean(goalState))}</span>}{goalState&&<small role="status">目标资料尚未同步；已保存的任务仍可打开，新增关联需刷新核对。</small>}<span>{scopeSummary?.settled?'待办':'已读待办'} {scopeSummary?.pending.length||0} · {scopeSummary?.settled?'已完成':'已读完成'} {scopeSummary?.completed.length||0}</span>{!scopeSummary?.settled&&<small role="status">关联记录尚需核对；不可据此重复新建</small>}<div><button className="textbtn" onClick={returnGoals}>返回长期目标</button><button className="textbtn" onClick={clearTaskScope}>查看全部待办</button></div></section>}
    {!tasksDate&&!tasksGoalId&&<div className="task-filters" aria-label="任务筛选">{([['all','全部待办'],['star','星标'],['unscheduled','未定日期'],['done','已完成']] as const).map(([k,l])=><button key={k} aria-pressed={!tasksDate&&filter===k} onClick={()=>{if(tasksDate||filter!==k){setTasksDate('');setVisibleTaskCount(TASK_PAGE_SIZE);setFilter(k)}}}>{l}</button>)}</div>}
    {tasksDate&&dateEvents.length>0&&<section className="date-events-inline" aria-label="当日日程">{dateEvents.map(e=><button className="day-event" key={e.id} onClick={()=>setEvent(e)}><time>{e.time}{e.length?'–'+e.length:''}</time><strong>{e.title}</strong></button>)}</section>}
    <section className="list-panel chrono" aria-label="按日期排列的任务">
-    {groups.length?visibleRows:<div className="empty"><Icon name="today" size={25}/><strong>{!hasTasks.current?(taskState.includes('未能')?'暂未读到任务':'正在同步任务…'):'这里还没有任务'}</strong>{hasTasks.current&&<span>{tasksDate?'这一天还没有任务。':'新记录随时能放进来。'}</span>}</div>}
+    {groups.length?visibleRows:(()=>{const content=taskEmptyState({hasRead:hasTasks.current,settled:tasksDate?selectedFocus.tasksSettled:tasksGoalId?Boolean(scopeSummary?.settled):queueSettled,state:taskState,scope:tasksDate?'date':tasksGoalId?'goal':'all',filter});return <div className="empty read-empty" data-kind={content.kind} role="status"><Icon name={content.kind==='empty'?'today':'clock'} size={25}/><strong>{content.title}</strong><span>{content.detail}</span></div>})()}
     {filteredTasks.length>visibleTaskCount&&<button className="textbtn task-show-more" onClick={()=>setVisibleTaskCount(n=>n+TASK_MORE_SIZE)}>显示更多任务（剩 {filteredTasks.length-visibleTaskCount} 条）</button>}
    </section>
    {showDateWaypoints({view,tasksDate,tasksGoalId,hasRead:hasTasks.current,recordCount:filteredTasks.length,visibleCount:visibleTaskCount,eventCount:dateEvents.length})&&<section className="day-route-tail" aria-label="其他有待办的日期" data-settled={nearbyDates.settled}>
@@ -497,7 +515,7 @@ export default function Page(){
      {nearbyDates.undated>0&&<p className="queue-tail-note">另有 {nearbyDates.undated} 项未定安排日期，不计入这些日期。</p>}
      {nearbyDates.invalid>0&&<p className="queue-tail-caution" role="status">{nearbyDates.invalid} 项日期待核对。</p>}
     </>}
-    <RangePaper/>
+    {nearbyDates.settled&&<RangePaper/>}
    </section>}
    {showTaskQueueSummary({view,filter,tasksDate,tasksGoalId,hasRead:hasTasks.current,openCount:taskCounts.open,visibleCount:visibleTaskCount})&&<section className="task-queue-tail" aria-label="安排节奏" data-settled={queueSettled}>
     <header className="queue-tail-head"><div><h2>{queueSettled?'安排节奏':'已读安排'}</h2><p>按实际排程，无排程按任务日期</p></div><Icon name="calendar" size={21}/></header>
@@ -508,15 +526,15 @@ export default function Page(){
    </section>}
    </div>}
   {status==='ready'&&view==='goals'&&<div className="plan-grid goal-grid">
-   {goalState&&<p className="goal-status" role="status">{goalState}</p>}
+   {goalState&&(()=>{const info=goalReadPresentation(goalState,goalRead.current.at>0);return info&&<div className="goal-status goal-read-panel" data-kind={info.kind} role="status"><Icon name="clock" size={22}/><div><strong>{info.title}</strong><span>{info.detail}</span></div></div>})()}
    {!goalState&&!goals.length&&<div className="plan-card empty-goals"><span className="mini mint"><Icon name="plans"/></span><h2>目标备忘留给你填写</h2><button className="primary" onClick={()=>setGoal(blankGoal(windows.months[1]))}>写下第一个目标</button></div>}
-   {orderedGoals.map(g=>{const summary=goalSummaries.get(g.id)!;const kind=goalStepKind(g,summary,linkCheck);const labels={review:'查看已保存任务（关联待核）',many:'查看全部关联任务',one:'打开关联任务',hold:taskState.includes('正在')?'关联任务同步中':'核对关联任务',repeat:'再次安排这一步',new:'把这一步加入任务'};return <article className={'plan-card goal-card'+(g.id===pinnedGoalId?' goal-card-pinned':'')} key={g.id}>
-    <div className="goal-meta"><span className="mini mint"><Icon name="plans"/></span><span className="goal-meta-label">{g.period?.startsWith('month:')?periodLabel(g.period):({short:'短期',medium:'中期',long:'长期'} as Record<string,string>)[g.scope]||'长期'}</span>
-    {g.id===pinnedGoalId&&<span className="goal-pin-label">置顶</span>}
+   {orderedGoals.map(g=>{const summary=goalSummaries.get(g.id)!;const kind=goalStepKind(g,summary,linkCheck,goalContextFresh(goalState,g));const labels={review:'查看已保存任务（关联待核）',many:'查看全部关联任务',one:'打开关联任务',hold:goalState.startsWith('正在')?'目标同步中':goalState?'刷新核对目标':taskState.includes('正在')?'关联任务同步中':'核对关联任务',repeat:'再次安排这一步',new:'把这一步加入任务'};return <article className={'plan-card goal-card'+(g.id===pinnedGoalId?' goal-card-pinned':'')} key={g.id}>
+    <div className="goal-meta"><span className="mini mint"><Icon name="plans"/></span><span className="goal-meta-label">{g.period&&g.period!==OTHER_GOALS?periodLabel(g.period):({short:'短期',medium:'中期',long:'长期'} as Record<string,string>)[g.scope]||'长期'}</span>
+    {g.status&&<span className={'goal-state-pill'+(g.status==='Completed'?' goal-state-done':'')}>{goalStatusLabel(g.status,Boolean(goalState))}</span>}{g.id===pinnedGoalId&&<span className="goal-pin-label">置顶</span>}
     <div className="goal-card-actions"><button type="button" className="icon-button goal-pin" aria-pressed={g.id===pinnedGoalId} title={g.id===pinnedGoalId?'取消置顶':'置顶'} aria-label={(g.id===pinnedGoalId?'取消置顶：':'置顶：')+g.title} onClick={()=>pinGoal(g)}><Icon name="pin" size={19}/></button><button type="button" className="icon-button" onClick={()=>setGoal({...g,originalNote:g.note??'',originalTitle:g.title,originalNext:g.next,originalPeriod:g.period,done:g.status==='Completed'})} aria-label={'编辑目标：'+g.title}><Icon name="edit" size={18}/></button></div></div>
     <h2>{g.title}</h2>{g.note?.trim()&&<p className="goal-note">{g.note}</p>}
     <div className="goal-task-summary"><span>{summary.readAny?(summary.settled?'待办 '+summary.pending.length+' · 已完成 '+summary.completed.length:'已读待办 '+summary.pending.length+' · 已读完成 '+summary.completed.length):'关联任务尚未读到'}</span>{summary.pending[0]&&<strong>接下来 · {summary.pending[0].title}</strong>}{!summary.settled&&<small>关联尚需核对</small>}</div>
-    {g.next&&g.status!=='Completed'&&<div className="next-step"><span>想做的下一步</span><p>{g.next}</p><button disabled={kind==='hold'&&taskState.includes('正在')} onClick={()=>step(g)}>{labels[kind]}<Icon name="chevron" size={16}/></button></div>}
+    {g.next&&g.status!=='Completed'&&<div className="next-step"><span>想做的下一步</span>{!(summary.pending[0]?.title===g.next&&summary.settled)&&<p>{g.next}</p>}<button disabled={kind==='hold'&&(goalState.startsWith('正在')||taskState.includes('正在'))} onClick={()=>step(g)}>{labels[kind]}<Icon name="chevron" size={16}/></button></div>}
     {(summary.pending.length+summary.completed.length>0)&&((kind!=='many')||!g.next||g.status==='Completed')&&<button className="goal-all-task-btn textbtn" onClick={()=>openGoalTasks(g)}>查看全部关联任务 <Icon name="chevron" size={16}/></button>}
    </article>})}
   </div>}
@@ -531,13 +549,13 @@ export default function Page(){
   {linkCheck&&<div className="follow-up-nudge write-feedback" role="alert"><div><strong>任务已保存 · 目标关联待核对</strong><span>{linkCheck.title}，请勿重复新建</span></div><button className="subtle" disabled={busy||status!=='ready'} onClick={verifyPendingWrite}>刷新核对</button><button className="subtle" disabled={busy||status!=='ready'} onClick={retryPendingLink}>补关联</button>{linkCheck.checked&&<button className="subtle" disabled={busy||status!=='ready'} onClick={dismissLink}>停止补关联</button>}<button className="icon-button" onClick={()=>{const t=tasks.find(row=>row.id===linkCheck.id);if(t)setTask(editTask(t))}} aria-label="查看已保存任务"><Icon name="chevron"/></button></div>}
   </section>}</div>
  <dialog ref={dlg} className={textEditorOpen?'task-editor':undefined} onCancel={e=>{e.preventDefault();requestClose()}} onClick={e=>{if(e.target===dlg.current&&!task)requestClose()}} aria-labelledby="dialog-title"><div className="dialog-inner"><button className="icon-button dismiss" aria-label="关闭" disabled={busy} onClick={requestClose}><Icon name="close"/></button>
- {task&&goalPeekId?<section className="goal-linked-peek" aria-label="关联目标详情"><span className="cal-kicker">任务的目标来源 · 只读</span><h2 id="dialog-title">{goalsById.get(goalPeekId)?.title||'目标详情尚未读取'}</h2>{goalsById.get(goalPeekId)?<><p>{periodLabel(goalsById.get(goalPeekId)!.period)} · {goalsById.get(goalPeekId)?.status==='Completed'?'已完成':'进行中的目标'}</p>{goalsById.get(goalPeekId)?.note&&<p>{goalsById.get(goalPeekId)?.note}</p>}{goalsById.get(goalPeekId)?.next&&<p>想做的下一步：{goalsById.get(goalPeekId)?.next}</p>}{goalSummaries.get(goalPeekId)&&<small>{goalSummaries.get(goalPeekId)?.settled?'待办':'已读待办'} {goalSummaries.get(goalPeekId)?.pending.length} · {goalSummaries.get(goalPeekId)?.settled?'已完成':'已读完成'} {goalSummaries.get(goalPeekId)?.completed.length}</small>}</>:<button className="subtle" disabled={busy} onClick={requestRefresh}>刷新核对目标</button>}<button type="button" className="primary wide" onClick={()=>setGoalPeekId('')}>返回原任务</button></section>:
+ {task&&goalPeekId?<section className="goal-linked-peek" aria-label="关联目标详情"><span className="cal-kicker">任务的目标来源 · 只读</span><h2 id="dialog-title">{goalsById.get(goalPeekId)?.title||'目标详情尚未读取'}</h2>{goalsById.get(goalPeekId)?<><p>{periodLabel(goalsById.get(goalPeekId)!.period)} · {goalStatusLabel(goalsById.get(goalPeekId)?.status,Boolean(goalState))}</p>{goalsById.get(goalPeekId)?.note&&<p>{goalsById.get(goalPeekId)?.note}</p>}{goalsById.get(goalPeekId)?.next&&<p>想做的下一步：{goalsById.get(goalPeekId)?.next}</p>}{(goalState||!task.id)&&<div className="goal-peek-sync" role="status">{goalState&&<small>目标尚未同步，以上为上次读取的记录。</small>}<button type="button" className="subtle" disabled={busy||goalState.startsWith('正在')} onClick={requestRefresh}>刷新核对目标</button></div>}{goalSummaries.get(goalPeekId)&&<small>{goalSummaries.get(goalPeekId)?.settled?'待办':'已读待办'} {goalSummaries.get(goalPeekId)?.pending.length} · {goalSummaries.get(goalPeekId)?.settled?'已完成':'已读完成'} {goalSummaries.get(goalPeekId)?.completed.length}</small>}</>:<button className="subtle" disabled={busy} onClick={requestRefresh}>刷新核对目标</button>}<button type="button" className="primary wide" onClick={()=>setGoalPeekId('')}>返回原任务</button></section>:
  task?<form onSubmit={saveTask} className="task-editor-form"><span className="eyebrow">TASK</span><h2 id="dialog-title">{task.id?'任务详情':draftingFollowUp?'安排下一步':'记一件事'}</h2>
  {(predecessor||task.previous)&&<section className="task-lineage" aria-label="上一步"><span className="cal-kicker">上一步</span><strong>{predecessor?.title||task.previous?.title}</strong><small>{predecessor?(predecessor.done?('已完成'+(predecessor.completedDate?' · '+predecessor.completedDate:'')):'原任务待办'):(task.previous?.status+' · 保存时记录')}</small>{previousNote&&<p>{previousNote}</p>}{task.id&&!predecessor&&task.previous&&<small>暂时打不开原任务，以上为安排跟进时保留的记录。</small>}{predecessor&&task.id&&<button className="textbtn" type="button" disabled={busy} onClick={()=>{if(Object.keys(taskChanges(task)).length){setFault('请先保存当前改动，再打开上一步。');return}setDiscard(false);setFault('');setTask(editTask(predecessor))}}>查看原任务 <Icon name="chevron" size={14}/></button>}</section>}
  <div className="form-fields"><div className="title-editor"><label htmlFor="task-title">{draftingFollowUp?'下一步做什么':'任务名称'}</label><textarea id="task-title" ref={titleRef} rows={3} required aria-describedby="task-title-hint" aria-invalid={titleLength(task.title)>TASK_TITLE_LIMIT&&!canSaveTitle(task)} value={task.title} readOnly={busy} onCompositionStart={()=>setComposing(true)} onCompositionEnd={()=>setComposing(false)} onChange={e=>{setTask({...task,title:e.target.value});setFault('')}} placeholder={draftingFollowUp?'例如：联系对方确认反馈，约定下次会议':'写下一件要做的事'}/>
  <div className="title-hint"><span id="task-title-hint">{titleLength(task.title)>TASK_TITLE_LIMIT?(canSaveTitle(task)?'原有长标题已保留。修改标题时最多 500 字。':'超过 500 字，超出部分可以移到备注。'):'名称最多 500 字，较长的说明可放备注。'}</span><span className={titleLength(task.title)>TASK_TITLE_LIMIT&&!canSaveTitle(task)?'count-over':''}>{titleLength(task.title)} / {TASK_TITLE_LIMIT}</span></div>
  {titleLength(task.title)>TASK_TITLE_LIMIT&&<button className="subtle overflow-note" type="button" onClick={moveOverflow} disabled={busy||composing}>把超出的文字移到备注</button>}</div>
- {(task.goal||linkCheck?.id===task.id)&&<section className="task-goal-source" aria-label="任务的目标来源"><span className="cal-kicker">{!task.id?'将关联长期目标':linkCheck?.id===task.id?'目标关联待核对':'任务的目标来源'}</span><strong>{goalsById.get(linkCheck?.id===task.id?linkCheck.goalId:task.goal||'')?.title||'关联目标详情待核对'}</strong>{linkCheck?.id===task.id?<small>任务已保存，关联未获确认，请勿重复新建。</small>:<small>{goalsById.get(task.goal||'')?periodLabel(goalsById.get(task.goal||'')!.period):'目标详情尚未读取'}</small>}<button type="button" className="textbtn" onClick={()=>setGoalPeekId(linkCheck?.id===task.id?linkCheck.goalId:task.goal||'')}>查看关联目标 <Icon name="chevron" size={15}/></button></section>}
+ {(task.goal||linkCheck?.id===task.id)&&<section className="task-goal-source" aria-label="任务的目标来源"><span className="cal-kicker">{!task.id?'将关联长期目标':linkCheck?.id===task.id?'目标关联待核对':'任务的目标来源'}</span><strong>{goalsById.get(linkCheck?.id===task.id?linkCheck.goalId:task.goal||'')?.title||'关联目标详情待核对'}</strong>{linkCheck?.id===task.id?<small>任务已保存，关联未获确认，请勿重复新建。</small>:<small>{goalsById.get(task.goal||'')?periodLabel(goalsById.get(task.goal||'')!.period)+' · '+goalStatusLabel(goalsById.get(task.goal||'')?.status,Boolean(goalState)):'目标详情尚未读取'}</small>}<button type="button" className="textbtn" onClick={()=>setGoalPeekId(linkCheck?.id===task.id?linkCheck.goalId:task.goal||'')}>查看关联目标 <Icon name="chevron" size={15}/></button></section>}
  <label>{draftingFollowUp||task.followUpOf?'跟进日期':'日期（可留空）'}<input type="date" value={task.date} required={draftingFollowUp} readOnly={busy} onChange={e=>setTask({...task,date:e.target.value})}/></label>
  {task.id&&task.scheduledDate&&<section className="task-date-evidence" aria-label="已读日期记录"><strong>已读日期记录</strong><span>Google Tasks 任务日期：{task.originalDate?fmt(task.originalDate):'未定日期'}</span><span>实际排程：{fmt(task.scheduledDate)}{task.time?' '+task.time:''}</span></section>}
  {draftingFollowUp&&<button type="button" className="subtle follow-up-shortcut" disabled={busy} onClick={()=>setTask({...task,date:plus(today,7)})}>一周后</button>}
