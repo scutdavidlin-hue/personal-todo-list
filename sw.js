@@ -1,11 +1,11 @@
-const CACHE_NAME = "personal-os-shell-planner-20261226-vi-r5-396dc72f2b83";
+const CACHE_NAME = "personal-os-shell-planner-20261226-vi-r5-draft-fa32092250ce";
 // Keep exactly the previously published shell for still-open old clients.
 const PREVIOUS_CACHE_NAME = "personal-os-shell-planner-20261225-circle-26b7385e54fe";
 const APP_SHELL = [
   "./planner/planner-assets/static/chunks/0efc649b-d0ceb73bdda0e8ce.js",
   "./planner/planner-assets/static/chunks/598-f110a06b1e3d764f.js",
-  "./planner/planner-assets/static/chunks/app/layout-4e98087c300c8db3.js",
-  "./planner/planner-assets/static/chunks/app/page-cba892058b36a064.js",
+  "./planner/planner-assets/static/chunks/app/layout-84c1cae86164f9bf.js",
+  "./planner/planner-assets/static/chunks/app/page-1d5928514a0149c5.js",
   "./planner/planner-assets/static/chunks/main-app-83ae1385a8571419.js",
   "./planner/planner-assets/static/chunks/polyfills-42372ed130431b0a.js",
   "./planner/planner-assets/static/chunks/webpack-a2ece35e7a670283.js",

@@ -15,7 +15,7 @@ import {indexGoalTasks,goalRelationUncertain,goalTaskSummary,goalStepKind,goalLi
 import {formatPlannerDate} from './planner-date.mjs';
 import {taskQueueSummary,showTaskQueueSummary} from './task-queue-summary.mjs';
 import {dateWaypoints,showDateWaypoints} from './date-waypoints.mjs';
-import {taskEmptyState,goalReadPresentation,goalStatusLabel,goalContextFresh} from './read-state.mjs';
+import {taskEmptyState,goalReadPresentation,goalStatusLabel,goalContextFresh,linkedDraftBlock} from './read-state.mjs';
 import {TASK_TITLE_LIMIT,normalizeTitle,titleLength,splitTitleOverflow,taskChanges,canSaveTitle} from '../public/task-editor-core.mjs';
 
 import {snapshotPrevious,validFollowUpDate,type Previous} from '../public/follow-up-core.mjs';
@@ -164,7 +164,7 @@ export default function Page(){
   if(status!=='ready'||!bridge.current)return;
   if(goalRead.current.refresh===refreshTick&&goalRead.current.write===goalReadTick&&Date.now()-goalRead.current.at<60000)return;
   let valid=true;setGoalState('正在读取备忘…');
-  void bridge.current.goals().then(rows=>{if(valid){goalRead.current={at:Date.now(),refresh:refreshTick,write:goalReadTick};setGoals(rows);setGoalState('')}}).catch(e=>{if(valid)setGoalState('暂未读取到目标备忘：'+errText(e))});
+  void bridge.current.goals().then(rows=>{if(valid){goalRead.current={at:Date.now(),refresh:refreshTick,write:goalReadTick};setGoals(rows);setGoalState('');if(task&&!task.id&&task.goal){const goalId=task.goal;setFault(old=>/^(目标资料尚未同步|未能核对目标的最新状态|目标已完成|未找到关联目标)/.test(old)?linkedDraftBlock(goalId,rows)||'':old)}}}).catch(e=>{if(valid)setGoalState('暂未读取到目标备忘：'+errText(e))});
   return()=>{valid=false};
  },[status,refreshTick,goalReadTick]);
  useEffect(()=>{if(!toast)return;const tm=setTimeout(()=>setToast(''),2300);return()=>clearTimeout(tm)},[toast]);
@@ -358,6 +358,21 @@ export default function Page(){
    setNewSave(null);if(!result.linked&&input.goal){const check={id:result.confirmedCreate,goalId:input.goal,title:input.title};c.rememberLink?.(check);setLinkCheck(check)};return result.linked?'新任务已保存':'任务已保存，但未关联到长期目标。请勿重复新建。';
   },false,error=>setNewSave({draft:input,status:'retry',error}));
  }
+ async function checkGoalThenSave(draft:Task){
+  const c=bridge.current;if(!c||operation.current||status!=='ready'||!draft.goal)return;
+  operation.current=true;setBusy(true);setFault('');
+  let allowed=false;
+  try{
+   const rows=await c.goals();
+   setGoals(rows);setGoalState('');
+   const block=linkedDraftBlock(draft.goal,rows);
+   if(block)setFault(block);else allowed=true;
+  }catch(e){
+   setGoalState('暂未读取到目标备忘：'+errText(e));
+   setFault('未能核对目标的最新状态，原草稿仍保留。请刷新核对后再保存。');
+  }finally{operation.current=false;setBusy(false)}
+  if(allowed)saveNewTask(draft);
+ }
  function saveTask(e:React.FormEvent){
   e.preventDefault();if(!task||composing)return;
   if(!canSaveTitle(task)){setFault('任务名称最多 500 字。可以把超出部分移到备注，文字不会丢。');titleRef.current?.focus();return}
@@ -372,6 +387,7 @@ export default function Page(){
   }
   if(t.goal&&!goalContextFresh(goalState,goalsById.get(t.goal))){setFault('目标资料尚未同步。请查看关联目标并刷新核对后再保存，原内容仍保留。');return}
   if(newSave||followUpSave||(t.goal&&linkCheck)){setFault('上一条新任务或目标关联的结果还未确认，请先核对原记录。');return}
+  if(t.goal){void checkGoalThenSave(t);return}
   saveNewTask(t);
  }
  function saveGoal(e:React.FormEvent){
@@ -533,7 +549,7 @@ export default function Page(){
   {linkCheck&&<div className="follow-up-nudge write-feedback" role="alert"><div><strong>任务已保存 · 目标关联待核对</strong><span>{linkCheck.title}，请勿重复新建</span></div><button className="subtle" disabled={busy||status!=='ready'} onClick={verifyPendingWrite}>刷新核对</button><button className="subtle" disabled={busy||status!=='ready'} onClick={retryPendingLink}>补关联</button>{linkCheck.checked&&<button className="subtle" disabled={busy||status!=='ready'} onClick={dismissLink}>停止补关联</button>}<button className="icon-button" onClick={()=>{const t=tasks.find(row=>row.id===linkCheck.id);if(t)setTask(editTask(t))}} aria-label="查看已保存任务"><Icon name="chevron"/></button></div>}
   </section>}</div>
  <dialog ref={dlg} className={textEditorOpen?'task-editor':undefined} onCancel={e=>{e.preventDefault();requestClose()}} onClick={e=>{if(e.target===dlg.current&&!task)requestClose()}} aria-labelledby="dialog-title"><div className="dialog-inner"><button className="icon-button dismiss" aria-label="关闭" disabled={busy} onClick={requestClose}><Icon name="close"/></button>
- {task&&goalPeekId?<section className="goal-linked-peek" aria-label="关联目标详情"><span className="cal-kicker">任务的目标来源 · 只读</span><h2 id="dialog-title">{goalsById.get(goalPeekId)?.title||'目标详情尚未读取'}</h2>{goalsById.get(goalPeekId)?<><p>{periodLabel(goalsById.get(goalPeekId)!.period)} · {goalStatusLabel(goalsById.get(goalPeekId)?.status,Boolean(goalState))}</p>{goalsById.get(goalPeekId)?.note&&<p>{goalsById.get(goalPeekId)?.note}</p>}{goalsById.get(goalPeekId)?.next&&<p>想做的下一步：{goalsById.get(goalPeekId)?.next}</p>}{goalState&&<div className="goal-peek-sync" role="status"><small>目标尚未同步，以上为上次读取的记录。</small><button type="button" className="subtle" disabled={busy||goalState.startsWith('正在')} onClick={requestRefresh}>刷新核对目标</button></div>}{goalSummaries.get(goalPeekId)&&<small>{goalSummaries.get(goalPeekId)?.settled?'待办':'已读待办'} {goalSummaries.get(goalPeekId)?.pending.length} · {goalSummaries.get(goalPeekId)?.settled?'已完成':'已读完成'} {goalSummaries.get(goalPeekId)?.completed.length}</small>}</>:<button className="subtle" disabled={busy} onClick={requestRefresh}>刷新核对目标</button>}<button type="button" className="primary wide" onClick={()=>setGoalPeekId('')}>返回原任务</button></section>:
+ {task&&goalPeekId?<section className="goal-linked-peek" aria-label="关联目标详情"><span className="cal-kicker">任务的目标来源 · 只读</span><h2 id="dialog-title">{goalsById.get(goalPeekId)?.title||'目标详情尚未读取'}</h2>{goalsById.get(goalPeekId)?<><p>{periodLabel(goalsById.get(goalPeekId)!.period)} · {goalStatusLabel(goalsById.get(goalPeekId)?.status,Boolean(goalState))}</p>{goalsById.get(goalPeekId)?.note&&<p>{goalsById.get(goalPeekId)?.note}</p>}{goalsById.get(goalPeekId)?.next&&<p>想做的下一步：{goalsById.get(goalPeekId)?.next}</p>}{(goalState||!task.id)&&<div className="goal-peek-sync" role="status">{goalState&&<small>目标尚未同步，以上为上次读取的记录。</small>}<button type="button" className="subtle" disabled={busy||goalState.startsWith('正在')} onClick={requestRefresh}>刷新核对目标</button></div>}{goalSummaries.get(goalPeekId)&&<small>{goalSummaries.get(goalPeekId)?.settled?'待办':'已读待办'} {goalSummaries.get(goalPeekId)?.pending.length} · {goalSummaries.get(goalPeekId)?.settled?'已完成':'已读完成'} {goalSummaries.get(goalPeekId)?.completed.length}</small>}</>:<button className="subtle" disabled={busy} onClick={requestRefresh}>刷新核对目标</button>}<button type="button" className="primary wide" onClick={()=>setGoalPeekId('')}>返回原任务</button></section>:
  task?<form onSubmit={saveTask} className="task-editor-form"><span className="eyebrow">TASK</span><h2 id="dialog-title">{task.id?'任务详情':draftingFollowUp?'安排下一步':'记一件事'}</h2>
  {(predecessor||task.previous)&&<section className="task-lineage" aria-label="上一步"><span className="cal-kicker">上一步</span><strong>{predecessor?.title||task.previous?.title}</strong><small>{predecessor?(predecessor.done?('已完成'+(predecessor.completedDate?' · '+predecessor.completedDate:'')):'原任务待办'):(task.previous?.status+' · 保存时记录')}</small>{previousNote&&<p>{previousNote}</p>}{task.id&&!predecessor&&task.previous&&<small>暂时打不开原任务，以上为安排跟进时保留的记录。</small>}{predecessor&&task.id&&<button className="textbtn" type="button" disabled={busy} onClick={()=>{if(Object.keys(taskChanges(task)).length){setFault('请先保存当前改动，再打开上一步。');return}setDiscard(false);setFault('');setTask(editTask(predecessor))}}>查看原任务 <Icon name="chevron" size={14}/></button>}</section>}
  <div className="form-fields"><div className="title-editor"><label htmlFor="task-title">{draftingFollowUp?'下一步做什么':'任务名称'}</label><textarea id="task-title" ref={titleRef} rows={3} required aria-describedby="task-title-hint" aria-invalid={titleLength(task.title)>TASK_TITLE_LIMIT&&!canSaveTitle(task)} value={task.title} readOnly={busy} onCompositionStart={()=>setComposing(true)} onCompositionEnd={()=>setComposing(false)} onChange={e=>{setTask({...task,title:e.target.value});setFault('')}} placeholder={draftingFollowUp?'例如：联系对方确认反馈，约定下次会议':'写下一件要做的事'}/>

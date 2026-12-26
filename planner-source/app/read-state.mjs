@@ -15,3 +15,9 @@ export function goalStatusLabel(status,stale=false){
  return stale?'上次状态 · '+label:label;
 }
 export function goalContextFresh(state,goal){return state===''&&Boolean(goal?.id)}
+export function linkedDraftBlock(goalId,rows){
+ const goal=rows.find(g=>g.id===goalId);
+ if(!goal)return '未找到关联目标，可能已归档。原草稿仍保留，未创建任务。';
+ if(goal.status==='Completed')return '目标已完成，暂不新增关联任务。原草稿仍保留。';
+ return null;
+}

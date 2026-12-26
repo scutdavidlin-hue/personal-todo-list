@@ -3,3 +3,5 @@ export function goalReadPresentation(state:string,hasPrior:boolean):null|{kind:'
 
 export function goalStatusLabel(status?:string,stale?:boolean):string;
 export function goalContextFresh(state:string,goal?:{id:string}):boolean;
+
+export function linkedDraftBlock(goalId:string,rows:{id:string;status?:string}[]):string|null;
