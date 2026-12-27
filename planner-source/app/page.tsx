@@ -9,6 +9,7 @@ import {ROUTINE_IMPORT_KEY,readShortReminderImport} from './daily-routine.mjs';
 import MonthNotes from './MonthNotes';
 import {lunarDayInfo,specialDayLabels} from './calendar-days.mjs';
 import {completionFields,orderCompletedTasks} from './completed-task-order.mjs';
+import {readOutbox,persistOutbox,enqueueCreate,updateCreate,confirmCreate,failedCreate,nextCreate,nextRetryAt,type OutboxRow} from './create-outbox.mjs';
 import {taskOverdueLabel} from './task-overdue.mjs';
 import {dayFocus,dayHasUnverifiedWrite} from './day-focus.mjs';
 import {indexGoalTasks,goalRelationUncertain,goalTaskSummary,goalStepKind,goalLinkReadback} from './goal-task-context.mjs';
@@ -87,13 +88,15 @@ export default function Page(){
  const [taskReadTick,setTaskReadTick]=useState(0),[goalReadTick,setGoalReadTick]=useState(0);
  const [justDone,setJustDone]=useState<Task|null>(null);
  const [pendingToggle,setPendingToggle]=useState<{id:string,done:boolean}|null>(null);
+ const [ordinarySaves,setOrdinarySaves]=useState<OutboxRow<Task>[]>([]);
+ const ordinaryRef=useRef<OutboxRow<Task>[]>([]);
  const [newSave,setNewSave]=useState<{draft:Task,status:'sending'|'retry',error?:string,checked?:boolean}|null>(null);
  const [editSave,setEditSave]=useState<{draft:Task,status:'sending'|'retry',error?:string,checked?:boolean}|null>(null);
  const [completionCheck,setCompletionCheck]=useState<{id:string,title:string,done:boolean,error:string,date:string,missing?:boolean}|null>(null);
  const [linkCheck,setLinkCheck]=useState<{id:string,goalId:string,title:string,checked?:boolean}|null>(null);
  const [followUpSave,setFollowUpSave]=useState<{draft:Task,status:'sending'|'retry',error?:string,checked?:boolean}|null>(null);
  const queueSummary=useMemo(()=>taskQueueSummary(tasks,today),[tasks,today]);
- const queueSettled=taskState==='任务已同步'&&!newSave&&!editSave&&!followUpSave&&!completionCheck&&!pendingToggle;
+ const queueSettled=taskState==='任务已同步'&&!ordinarySaves.length&&!newSave&&!editSave&&!followUpSave&&!completionCheck&&!pendingToggle;
  const nearbyDates=useMemo(()=>dateWaypoints(tasks,tasksDate,queueSettled),[tasks,tasksDate,queueSettled]);
  const goalIndex=useMemo(()=>indexGoalTasks(tasks),[tasks]);
  const goalsById=useMemo(()=>new Map(goals.map(g=>[g.id,g])),[goals]);
@@ -120,6 +123,8 @@ export default function Page(){
  const titleRef=useRef<HTMLTextAreaElement>(null),dlg=useRef<HTMLDialogElement>(null),bridge=useRef<Bridge|null>(null),goalRead=useRef({at:0,refresh:-1,write:-1}),reconcile=useRef<ReturnType<typeof setTimeout>|null>(null),operation=useRef(false),reading=useRef(false),hasTasks=useRef(false),ticket=useRef(0),calendarCache=useRef(new Map<string,CalendarCache>()),lastAutoRefresh=useRef(0);
  const [pinnedGoalId,setPinnedGoalId]=useState('');
  const goalAccount=status==='ready'?bridge.current?.account()||'':'';
+ const ordinaryDraft=Boolean(task&&!task.id&&!task.goal&&!task.previous);
+ const editorBusy=busy&&!ordinaryDraft;
  const goalPinKey=goalAccount?'personal-os-goal-pin-v1:'+goalAccount:'';
  useEffect(()=>{
   if(!goalPinKey){setPinnedGoalId('');return;}
@@ -210,7 +215,7 @@ export default function Page(){
    bridge.current=mod.createPlannerBridge();
    bridge.current!.prime?.(initialRange.current.from,initialRange.current.to);
    const ok=await bridge.current!.session();
-   if(valid){lastAutoRefresh.current=Date.now();if(ok){const receipt=bridge.current!.pendingCompletion?.();if(receipt)setCompletionCheck({...receipt,title:'原任务',error:'重新连接后，请先回读核对。'});const relation=bridge.current!.pendingLink?.();if(relation)setLinkCheck({...relation,title:'原任务'})}setStatus(ok?'ready':'login')}
+   if(valid){lastAutoRefresh.current=Date.now();if(ok){const saved=readOutbox<Task>(sessionStorage,bridge.current!.account());ordinaryRef.current=saved;setOrdinarySaves(saved);const receipt=bridge.current!.pendingCompletion?.();if(receipt)setCompletionCheck({...receipt,title:'原任务',error:'重新连接后，请先回读核对。'});const relation=bridge.current!.pendingLink?.();if(relation)setLinkCheck({...relation,title:'原任务'})}setStatus(ok?'ready':'login')}
   };
   void load().catch((e:unknown)=>{if(valid){setFault(errText(e));setStatus('error')}});
   return()=>{valid=false};
@@ -251,12 +256,12 @@ export default function Page(){
  const familyNotes=useMemo(()=>status==='ready'?[...(calendarView.key===range?calendarView.items.filter(e=>!e.projected).map(e=>({title:e.title,dates:e.days})):[]),...tasks.map(t=>({title:t.title,dates:[t.scheduledDate||t.date]}))]:[],[status,range,calendarView,tasks]);
  const todayLunar=useMemo(()=>lunarDayInfo(today),[today]);
  const selectedLunar=useMemo(()=>lunarDayInfo(tasksDate),[tasksDate]);
- const dayUncertain=dayHasUnverifiedWrite(day,{newSave,editSave,followUpSave,completionCheck,pendingToggle,tasks});
+ const dayUncertain=ordinarySaves.some(r=>r.draft.date===day)||dayHasUnverifiedWrite(day,{newSave,editSave,followUpSave,completionCheck,pendingToggle,tasks});
  const selectedFocus=useMemo(()=>dayFocus(day,tasks,calendarView.key===range?calendarView.items:[],taskState==='任务已同步'&&!dayUncertain,calendarView.key===range&&calState==='Google Calendar 已同步'),[day,tasks,calendarView,range,taskState,calState,dayUncertain]);
  const titles={calendar:mounted?(specialLabels[0]||fmt(today)):'日历',tasks:'任务清单',goals:'目标手账'};
  const desc={calendar:'同一张日历，看清日程和到期任务。',tasks:'按日期安排 · 每件事都有去处。',goals:''};
  function close(){setGoalPeekId('');setTask(null);setGoal(null);setEvent(null);setAgendaOpen(false);setFault('');setDiscard(false);setComposing(false)}
- function requestClose(){if(operation.current)return;if(goalPeekId){setGoalPeekId('');return;}if((goal&&goalDraftChanged(goal))||task&&(task.id?Object.keys(taskChanges(task)).length>0:!!(task.title.trim()||task.note.trim()||(task.previous&&task.date)))){setDiscard(true);return}close()}
+ function requestClose(){if(operation.current&&!ordinaryDraft)return;if(goalPeekId){setGoalPeekId('');return;}if((goal&&goalDraftChanged(goal))||task&&(task.id?Object.keys(taskChanges(task)).length>0:!!(task.title.trim()||task.note.trim()||(task.previous&&task.date)))){setDiscard(true);return}close()}
  function moveOverflow(){if(!task)return;const {head,tail}=splitTitleOverflow(task.title);if(!tail)return;setTask({...task,title:head,note:task.note?task.note+'\n\n'+tail:tail});setFault('');setToast('多出的文字已移到备注，保存前可以再检查。')}
 
  const scrollPane=useRef<HTMLElement>(null);
@@ -346,6 +351,46 @@ export default function Page(){
    setEditSave(null);return '任务修改已保存';
   },false,error=>setEditSave({draft:input,status:'retry',error}),Object.hasOwn(taskChanges(input),'due')?'task':'local');
  }
+ // Queue independent ordinary tasks immediately, even while a previous request is in flight.
+ function changeOrdinary(next:OutboxRow<Task>[]){
+  ordinaryRef.current=next;setOrdinarySaves(next);
+  try{persistOutbox(sessionStorage,bridge.current?.account()||'',next);return true}catch{return false}
+ }
+ function queueOrdinary(draft:Task){
+  const input={...draft,mutationKey:draft.mutationKey||'planner:'+globalThis.crypto.randomUUID()};
+  const next=enqueueCreate(ordinaryRef.current,input);
+  if(next===ordinaryRef.current)return;
+  const persisted=changeOrdinary(next);close();
+  setToast(persisted?'已暂存，正在排队同步，可继续记任务':'已在本页暂存，请等同步完成再关闭页面');
+ }
+ function sendOrdinary(row:OutboxRow<Task>){
+  if(operation.current||status!=='ready'||!row.draft.mutationKey)return;
+  const key=row.draft.mutationKey,wasRetry=row.status==='retry';
+  changeOrdinary(updateCreate(ordinaryRef.current,key,{status:'sending',error:undefined}));
+  void operate(async c=>{
+   // Read before retrying an uncertain operation; only the original idempotency key may be replayed.
+   if(wasRetry){const rows=await c.tasks();setTasks(rows);hasTasks.current=true;setTaskState(taskReadState(rows))}
+   const result=await c.saveTask(row.draft);
+   if(!result.confirmedCreate)throw new Error('新任务的保存结果尚未确认。');
+   showVerifiedCreate(row.draft,result.confirmedCreate,result.linked);
+   changeOrdinary(confirmCreate(ordinaryRef.current,key));
+   return '新任务已保存';
+  },false,error=>{changeOrdinary(updateCreate(ordinaryRef.current,key,failedCreate(row,error)));setToast('这条任务待核对，可继续新增其他任务')});
+ }
+ useEffect(()=>{
+  if(status!=='ready'||busy||operation.current)return;
+  let timer:ReturnType<typeof setTimeout>|undefined;let active=true;
+  function drain(){
+   if(timer){clearTimeout(timer);timer=undefined}
+   if(!active||operation.current||!navigator.onLine)return;
+   const next=nextCreate(ordinaryRef.current);
+   if(next){sendOrdinary(next);return}
+   const at=nextRetryAt(ordinaryRef.current);
+   if(Number.isFinite(at))timer=setTimeout(drain,Math.max(10,at-Date.now()));
+  }
+  drain();window.addEventListener('online',drain);
+  return()=>{active=false;if(timer)clearTimeout(timer);window.removeEventListener('online',drain)};
+ },[status,busy,ordinarySaves]);
  function saveNewTask(draft:Task){
   if(operation.current||status!=='ready')return;
   const input={...draft,mutationKey:draft.mutationKey||'planner:'+globalThis.crypto.randomUUID()};
@@ -369,7 +414,8 @@ export default function Page(){
    if(editSave){setFault('请先处理前一次任务修改的保存结果。');return}
    saveExistingEdit(t);return
   }
-  if(newSave||followUpSave||(t.goal&&linkCheck)){setFault('上一条新任务或目标关联的结果还未确认，请先核对原记录。');return}
+  if(!t.goal){queueOrdinary(t);return}
+  if(newSave||followUpSave||linkCheck){setFault('该目标关联结果尚未确认，请先核对原记录。');return}
   saveNewTask(t);
  }
  function saveGoal(e:React.FormEvent){
@@ -522,7 +568,8 @@ export default function Page(){
   </div>}
 
   <footer><span>Personal OS</span><span>·</span><span>北京时间 · 星标保存在当前设备</span></footer>
-  </main>{(newSave||editSave||followUpSave||completionCheck||linkCheck||justDone)&&<section className="action-dock" aria-label="操作回执">
+  </main>{(ordinarySaves.length>0||newSave||editSave||followUpSave||completionCheck||linkCheck||justDone)&&<section className="action-dock" aria-label="操作回执">
+  {ordinarySaves.map(row=><div key={row.draft.mutationKey} className="follow-up-nudge write-feedback" role={row.status==='retry'?'alert':'status'}><div><strong>{row.status==='queued'?'待同步 · 已暂存':row.status==='sending'?'正在同步新任务…':row.nextAttemptAt?'待核对 · 将自动重试':'待核对 · 可继续新增'}</strong><span>{row.draft.title}{row.draft.date?' · '+row.draft.date:''}{row.error?' · '+row.error:''}</span></div>{row.status==='retry'&&<button className="subtle" disabled={busy||status!=='ready'} onClick={()=>sendOrdinary(row)}>核对并重试</button>}</div>)}
   {newSave&&<div className="follow-up-nudge write-feedback" role={newSave.status==='sending'?'status':'alert'}><div><strong>{newSave.status==='sending'?'正在保存新任务…':newSave.error}</strong><span>{newSave.draft.title}{newSave.draft.date?' · '+newSave.draft.date:''}</span></div>{newSave.status==='retry'&&<button className="subtle" disabled={busy||status!=='ready'} onClick={newSave.checked?()=>saveNewTask(newSave.draft):verifyPendingWrite}>{newSave.checked?'重试原新建':'刷新核对'}</button>}</div>}
   {editSave&&<div className="follow-up-nudge write-feedback" role={editSave.status==='sending'?'status':'alert'}><div><strong>{editSave.status==='sending'?'正在保存任务修改…':editSave.error}</strong><span>{editSave.draft.title}</span></div>{editSave.status==='retry'&&<button className="subtle" disabled={busy||status!=='ready'} onClick={editSave.checked?()=>saveExistingEdit(editSave.draft):verifyPendingWrite}>{editSave.checked?'重试原修改':'刷新核对'}</button>}</div>}
   {followUpSave&&<div className="follow-up-nudge write-feedback" role={followUpSave.status==='sending'?'status':'alert'}><div><strong>{followUpSave.status==='sending'?'正在保存跟进待办…':'保存结果尚未确认'}</strong><span>{followUpSave.status==='sending'?'可以继续查看页面，确认后会提示。':followUpSave.error+'。本页保留了原内容，请勿重新新建。'}</span></div>{followUpSave.status==='retry'&&<button className="subtle" disabled={busy||status!=='ready'} onClick={followUpSave.checked?()=>saveFollowUp(followUpSave.draft):verifyPendingWrite}>{followUpSave.checked?'重试这条跟进':'刷新核对'}</button>}</div>}
@@ -530,21 +577,21 @@ export default function Page(){
   {completionCheck&&<div className="follow-up-nudge write-feedback" role="alert"><div><strong>任务状态待核对</strong><span>{completionCheck.title} · {completionCheck.error}</span></div><button className="subtle" disabled={busy||status!=='ready'} onClick={verifyPendingWrite}>刷新核对</button>{completionCheck.missing&&<button className="subtle" disabled={busy||status!=='ready'} onClick={dismissCompletion}>停止核对</button>}</div>}
   {linkCheck&&<div className="follow-up-nudge write-feedback" role="alert"><div><strong>任务已保存 · 目标关联待核对</strong><span>{linkCheck.title}，请勿重复新建</span></div><button className="subtle" disabled={busy||status!=='ready'} onClick={verifyPendingWrite}>刷新核对</button><button className="subtle" disabled={busy||status!=='ready'} onClick={retryPendingLink}>补关联</button>{linkCheck.checked&&<button className="subtle" disabled={busy||status!=='ready'} onClick={dismissLink}>停止补关联</button>}<button className="icon-button" onClick={()=>{const t=tasks.find(row=>row.id===linkCheck.id);if(t)setTask(editTask(t))}} aria-label="查看已保存任务"><Icon name="chevron"/></button></div>}
   </section>}</div>
- <dialog ref={dlg} className={textEditorOpen?'task-editor':undefined} onCancel={e=>{e.preventDefault();requestClose()}} onClick={e=>{if(e.target===dlg.current&&!task)requestClose()}} aria-labelledby="dialog-title"><div className="dialog-inner"><button className="icon-button dismiss" aria-label="关闭" disabled={busy} onClick={requestClose}><Icon name="close"/></button>
+ <dialog ref={dlg} className={textEditorOpen?'task-editor':undefined} onCancel={e=>{e.preventDefault();requestClose()}} onClick={e=>{if(e.target===dlg.current&&!task)requestClose()}} aria-labelledby="dialog-title"><div className="dialog-inner"><button className="icon-button dismiss" aria-label="关闭" disabled={editorBusy} onClick={requestClose}><Icon name="close"/></button>
  {task&&goalPeekId?<section className="goal-linked-peek" aria-label="关联目标详情"><span className="cal-kicker">任务的目标来源 · 只读</span><h2 id="dialog-title">{goalsById.get(goalPeekId)?.title||'目标详情尚未读取'}</h2>{goalsById.get(goalPeekId)?<><p>{periodLabel(goalsById.get(goalPeekId)!.period)} · {goalsById.get(goalPeekId)?.status==='Completed'?'已完成':'进行中的目标'}</p>{goalsById.get(goalPeekId)?.note&&<p>{goalsById.get(goalPeekId)?.note}</p>}{goalsById.get(goalPeekId)?.next&&<p>想做的下一步：{goalsById.get(goalPeekId)?.next}</p>}{goalSummaries.get(goalPeekId)&&<small>{goalSummaries.get(goalPeekId)?.settled?'待办':'已读待办'} {goalSummaries.get(goalPeekId)?.pending.length} · {goalSummaries.get(goalPeekId)?.settled?'已完成':'已读完成'} {goalSummaries.get(goalPeekId)?.completed.length}</small>}</>:<button className="subtle" disabled={busy} onClick={requestRefresh}>刷新核对目标</button>}<button type="button" className="primary wide" onClick={()=>setGoalPeekId('')}>返回原任务</button></section>:
  task?<form onSubmit={saveTask} className="task-editor-form"><span className="eyebrow">TASK</span><h2 id="dialog-title">{task.id?'任务详情':draftingFollowUp?'安排下一步':'记一件事'}</h2>
  {(predecessor||task.previous)&&<section className="task-lineage" aria-label="上一步"><span className="cal-kicker">上一步</span><strong>{predecessor?.title||task.previous?.title}</strong><small>{predecessor?(predecessor.done?('已完成'+(predecessor.completedDate?' · '+predecessor.completedDate:'')):'原任务待办'):(task.previous?.status+' · 保存时记录')}</small>{previousNote&&<p>{previousNote}</p>}{task.id&&!predecessor&&task.previous&&<small>暂时打不开原任务，以上为安排跟进时保留的记录。</small>}{predecessor&&task.id&&<button className="textbtn" type="button" disabled={busy} onClick={()=>{if(Object.keys(taskChanges(task)).length){setFault('请先保存当前改动，再打开上一步。');return}setDiscard(false);setFault('');setTask(editTask(predecessor))}}>查看原任务 <Icon name="chevron" size={14}/></button>}</section>}
- <div className="form-fields"><div className="title-editor"><label htmlFor="task-title">{draftingFollowUp?'下一步做什么':'任务名称'}</label><textarea id="task-title" ref={titleRef} rows={3} required aria-describedby="task-title-hint" aria-invalid={titleLength(task.title)>TASK_TITLE_LIMIT&&!canSaveTitle(task)} value={task.title} readOnly={busy} onCompositionStart={()=>setComposing(true)} onCompositionEnd={()=>setComposing(false)} onChange={e=>{setTask({...task,title:e.target.value});setFault('')}} placeholder={draftingFollowUp?'例如：联系对方确认反馈，约定下次会议':'写下一件要做的事'}/>
+ <div className="form-fields"><div className="title-editor"><label htmlFor="task-title">{draftingFollowUp?'下一步做什么':'任务名称'}</label><textarea id="task-title" ref={titleRef} rows={3} required aria-describedby="task-title-hint" aria-invalid={titleLength(task.title)>TASK_TITLE_LIMIT&&!canSaveTitle(task)} value={task.title} readOnly={editorBusy} onCompositionStart={()=>setComposing(true)} onCompositionEnd={()=>setComposing(false)} onChange={e=>{setTask({...task,title:e.target.value});setFault('')}} placeholder={draftingFollowUp?'例如：联系对方确认反馈，约定下次会议':'写下一件要做的事'}/>
  <div className="title-hint"><span id="task-title-hint">{titleLength(task.title)>TASK_TITLE_LIMIT?(canSaveTitle(task)?'原有长标题已保留。修改标题时最多 500 字。':'超过 500 字，超出部分可以移到备注。'):'名称最多 500 字，较长的说明可放备注。'}</span><span className={titleLength(task.title)>TASK_TITLE_LIMIT&&!canSaveTitle(task)?'count-over':''}>{titleLength(task.title)} / {TASK_TITLE_LIMIT}</span></div>
- {titleLength(task.title)>TASK_TITLE_LIMIT&&<button className="subtle overflow-note" type="button" onClick={moveOverflow} disabled={busy||composing}>把超出的文字移到备注</button>}</div>
+ {titleLength(task.title)>TASK_TITLE_LIMIT&&<button className="subtle overflow-note" type="button" onClick={moveOverflow} disabled={editorBusy||composing}>把超出的文字移到备注</button>}</div>
  {(task.goal||linkCheck?.id===task.id)&&<section className="task-goal-source" aria-label="任务的目标来源"><span className="cal-kicker">{!task.id?'将关联长期目标':linkCheck?.id===task.id?'目标关联待核对':'任务的目标来源'}</span><strong>{goalsById.get(linkCheck?.id===task.id?linkCheck.goalId:task.goal||'')?.title||'关联目标详情待核对'}</strong>{linkCheck?.id===task.id?<small>任务已保存，关联未获确认，请勿重复新建。</small>:<small>{goalsById.get(task.goal||'')?periodLabel(goalsById.get(task.goal||'')!.period):'目标详情尚未读取'}</small>}<button type="button" className="textbtn" onClick={()=>setGoalPeekId(linkCheck?.id===task.id?linkCheck.goalId:task.goal||'')}>查看关联目标 <Icon name="chevron" size={15}/></button></section>}
- <label>{draftingFollowUp||task.followUpOf?'跟进日期':'日期（可留空）'}<input type="date" value={task.date} required={draftingFollowUp} readOnly={busy} onChange={e=>setTask({...task,date:e.target.value})}/></label>
+ <label>{draftingFollowUp||task.followUpOf?'跟进日期':'日期（可留空）'}<input type="date" value={task.date} required={draftingFollowUp} readOnly={editorBusy} onChange={e=>setTask({...task,date:e.target.value})}/></label>
  {task.id&&task.scheduledDate&&<section className="task-date-evidence" aria-label="已读日期记录"><strong>已读日期记录</strong><span>Google Tasks 任务日期：{task.originalDate?fmt(task.originalDate):'未定日期'}</span><span>实际排程：{fmt(task.scheduledDate)}{task.time?' '+task.time:''}</span></section>}
  {draftingFollowUp&&<button type="button" className="subtle follow-up-shortcut" disabled={busy} onClick={()=>setTask({...task,date:plus(today,7)})}>一周后</button>}
- <label>备注<textarea value={task.note} readOnly={busy} onChange={e=>setTask({...task,note:e.target.value})} placeholder="还有什么想记的？"/></label></div>
+ <label>备注<textarea value={task.note} readOnly={editorBusy} onChange={e=>setTask({...task,note:e.target.value})} placeholder="还有什么想记的？"/></label></div>
  {task.id&&<section className="task-lineage" aria-label="下一步安排"><span className="cal-kicker">下一步</span>{sequels.map(next=><button key={next.id} type="button" className="follow-up-linked" disabled={busy} onClick={()=>{if(Object.keys(taskChanges(task)).length){setFault('请先保存当前改动，再打开下一步。');return}setDiscard(false);setFault('');setTask(editTask(next))}}><strong>{next.title}</strong><small>{next.date||'未定日期'} · {next.done?'已完成':'待跟进'}</small><Icon name="chevron" size={16}/></button>)}<button type="button" className="subtle" disabled={busy} onClick={()=>{if(Object.keys(taskChanges(task)).length){setFault('请先保存当前改动，再安排下一步。');return}nextTask(task)}}><Icon name="plus" size={16}/> 安排下一步</button></section>}
  {fault&&<p className="form-fault"  role="alert">{fault}</p>}
- <div className="task-editor-actions">{discard?<div className="discard-box" role="alert"><strong>改动还没保存。</strong><div><button type="button" className="subtle" onClick={()=>setDiscard(false)}>继续编辑</button><button type="button" className="subtle" onClick={close}>放弃改动</button></div></div>:<button className="primary wide" disabled={busy||composing||!canSaveTitle(task)} type="submit">{busy?'正在保存…':draftingFollowUp?'保存跟进待办':'保存任务'}</button>}</div></form>:
+ <div className="task-editor-actions">{discard?<div className="discard-box" role="alert"><strong>改动还没保存。</strong><div><button type="button" className="subtle" onClick={()=>setDiscard(false)}>继续编辑</button><button type="button" className="subtle" onClick={close}>放弃改动</button></div></div>:<button className="primary wide" disabled={editorBusy||composing||!canSaveTitle(task)} type="submit">{editorBusy?'正在保存…':draftingFollowUp?'保存跟进待办':'保存任务'}</button>}</div></form>:
  goal?<form className="task-editor-form" onSubmit={saveGoal}><span className="eyebrow">目标手账 · {periodLabel(goal.period)}</span>
  <h2 id="dialog-title">{goal.id?'编辑目标':'写个目标'}</h2>
  <div className="form-fields">
