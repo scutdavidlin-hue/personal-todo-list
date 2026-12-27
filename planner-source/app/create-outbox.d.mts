@@ -1,0 +1,11 @@
+export type OrdinaryDraft={id:string,title:string,note:string,date:string,mutationKey?:string,goal?:string,previous?:unknown};
+export type OutboxRow<T extends OrdinaryDraft=OrdinaryDraft>={draft:T,status:'queued'|'sending'|'retry',error?:string,failureCount?:number,nextAttemptAt?:number};
+export function outboxKey(owner:string):string;
+export function readOutbox<T extends OrdinaryDraft>(storage:Storage,owner:string):OutboxRow<T>[];
+export function persistOutbox<T extends OrdinaryDraft>(storage:Storage,owner:string,rows:OutboxRow<T>[]):void;
+export function enqueueCreate<T extends OrdinaryDraft>(rows:OutboxRow<T>[],draft:T):OutboxRow<T>[];
+export function updateCreate<T extends OrdinaryDraft>(rows:OutboxRow<T>[],key:string,patch:Partial<OutboxRow<T>>):OutboxRow<T>[];
+export function confirmCreate<T extends OrdinaryDraft>(rows:OutboxRow<T>[],key:string):OutboxRow<T>[];
+export function failedCreate<T extends OrdinaryDraft>(row:OutboxRow<T>,error:string,now?:number):Partial<OutboxRow<T>>;
+export function nextCreate<T extends OrdinaryDraft>(rows:OutboxRow<T>[],now?:number):OutboxRow<T>|undefined;
+export function nextRetryAt<T extends OrdinaryDraft>(rows:OutboxRow<T>[]):number;
