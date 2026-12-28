@@ -58,5 +58,5 @@ test('UI labels partial history, suppresses false empty state and avoids restart
  assert.match(text,/!operation\.current&&!reading\.current/);
  assert.match(text,/待办已载入，正在读取历史与排程/);
  assert.match(text,/openPreviewOnly\?'对应记录尚未读全'/);
- assert.match(text,/setOpenPreviewOnly\(false\);hasTasks.current=true;setTaskState\(taskReadState\(rows\)\)/);
+ assert.match(text,/setOpenPreviewOnly\(Boolean\(rows.historyPartial\)\);hasTasks.current=true;setTaskState\(taskReadState\(rows\)\)/);
 });

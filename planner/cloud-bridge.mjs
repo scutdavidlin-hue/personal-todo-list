@@ -25,7 +25,10 @@ function readStars(id){
 }
 export function createPlannerBridge(){
  const client=requireConfig();
- let owner='', opening=null;
+ let owner='', opening=null, historyCap=null;
+ const isCap=e=>e?.code==='TASK_LIST_TRUNCATED';
+ const tokenScope=()=>owner&&client.session()?.user?.id===owner?owner:null;
+ const capped=()=>historyCap?.owner===tokenScope()&&Date.now()<historyCap.until;
  // Use only the already valid token for speculative reads. Never refresh or
  // mutate a login from these requests; normal reads remain the fallback.
  function prime(from,to){
@@ -37,7 +40,7 @@ export function createPlannerBridge(){
   const request=read.authenticatedRequest.bind(read);
   read.authenticatedRequest=(path,init)=>request(path,init,{retry:false});
   opening={user:saved.user.id,token:saved.access_token,range:from+'/'+to,
-   tasks:read.getTasks().catch(()=>null), calendar:readCalendar(read,from,to).catch(()=>null)};
+   tasks:read.getTasks().catch(error=>isCap(error)?{capError:error}:null), calendar:readCalendar(read,from,to).catch(()=>null)};
  }
  async function takeOpening(key,range){
   const first=opening;
@@ -65,7 +68,7 @@ export function createPlannerBridge(){
    throw error;
   }
  }
- async function tasks(onCore,onOpen){
+ async function tasks(onCore,onOpen,allowPartial=false){
   const links=client.listTaskContextLinks().then(x=>Array.isArray(x)?x:null).catch(()=>null);
   const schedules=client.listSchedules().then(x=>Array.isArray(x?.schedules)&&!x.hasMore&&!x.partial?x:null).catch(()=>null);
   // Cold start only: publish a verified open-task preview before years of completed
@@ -73,21 +76,39 @@ export function createPlannerBridge(){
   let fullSettled=false;
   const openingOwner=owner;
   const sameOwner=()=>Boolean(openingOwner&&owner===openingOwner&&client.session()?.user?.id===openingOwner);
-  if(typeof onOpen==='function'&&sameOwner()){
-   void client.listOpenTasks().then(rows=>{
-    if(!fullSettled&&sameOwner())onOpen(taskRows(rows.filter(t=>!t.done),[],{}));
-   }).catch(()=>{});
-  }
+  const preview=(typeof onOpen==='function'||(allowPartial&&capped()))&&sameOwner()
+   ?client.listOpenTasks().then(rows=>{
+      if(!fullSettled&&sameOwner()&&typeof onOpen==='function')onOpen(taskRows(rows.filter(t=>!t.done),[],{}));
+      return rows;
+    }):null;
+  // A speculative preview must not leak an unhandled rejection.
+  preview?.catch(()=>{});
   try{
-   const rows=await takeOpening('tasks')??await client.getTasks();
+   let rows,partial=false;
+   try{
+    if(allowPartial&&capped())throw Object.assign(new Error('历史读取超过上限'),{code:'TASK_LIST_TRUNCATED'});
+    const primed=await takeOpening('tasks');
+    if(primed?.capError)throw primed.capError;
+    rows=primed??await client.getTasks();
+    historyCap=null;
+   }catch(error){
+    if(!allowPartial||!isCap(error)||!sameOwner())throw error;
+    if(!capped())historyCap={owner:openingOwner,until:Date.now()+300000};
+    rows=await (preview??client.listOpenTasks());
+    partial=true;
+   }
+   if(allowPartial&&!sameOwner())throw new Error('账号已变化，请重新登录核对。');
    fullSettled=true;
-   if(typeof onCore==='function')onCore(taskRows(rows,[],{}));
+   if(!partial&&typeof onCore==='function')onCore(taskRows(rows,[],{}));
    const [relation,placement]=await Promise.all([links,schedules]);
-   const result=taskRows(rows,relation||[],placement||{});
+   if(allowPartial&&!sameOwner())throw new Error('账号已变化，请重新登录核对。');
+   const result=taskRows(partial?rows.filter(t=>!t.done):rows,relation||[],placement||{});
    Object.defineProperty(result,'readCompleteness',{value:{links:relation!==null,schedules:placement!==null}});
+   if(partial)Object.defineProperty(result,'historyPartial',{value:true});
    return result;
   }finally{fullSettled=true}
  }
+
  function taskRows(rows,links,schedules){
   const star=readStars(owner);
   const schedule=new Map((schedules.schedules||[]).map(s=>[s.google_task_id,s]));
