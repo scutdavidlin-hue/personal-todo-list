@@ -659,3 +659,6 @@ body,.shell,.workspace{background-color:#f5edd9;color:#263c35}
 
 /* Keep recovery controls usable at the narrowest supported mobile width. */
 .action-dock .write-feedback button{min-width:44px;min-height:44px}
+
+/* Reversible goal removal keeps the reading surface light; explicit text action. */
+.goal-delete{color:#9b3836;border:1px solid #d7aaa6;background:#fff5f1;border-radius:12px;padding:10px 15px;min-height:44px;font:inherit;font-weight:650;cursor:pointer}.goal-delete:disabled{opacity:.55;cursor:default}.goal-archive{grid-column:1/-1;border:1px solid #d2c9b7;border-radius:14px;padding:10px 14px;background:rgba(255,255,255,.32)}.goal-archive summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:650}.goal-archive-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 0;border-top:1px solid #d2c9b7}.goal-archive-row>div{min-width:0;flex:1 1 130px;display:grid;gap:3px}.goal-archive-row strong{overflow-wrap:anywhere}.goal-archive-row small{font-size:12px}.goal-archive-row button{min-height:44px}.goal-origin{color:var(--muted,#527268)}
