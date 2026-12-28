@@ -1,3 +1,4 @@
+import {fromDatabaseTask} from '../src/core.js';
 import { TaskCloudClient } from '../src/cloud-client.js';
 import { eventOnDay, shanghaiTime } from '../src/calendar-view.js';
 import {taskChanges,normalizeTitle,verifiedTaskEdit,verifiedTaskCreate} from './task-editor-core.mjs';
@@ -144,18 +145,58 @@ export function createPlannerBridge(){
   try{const value=JSON.parse(sessionStorage.getItem(LINK_KEY+owner)||'null');return value&&typeof value.id==='string'&&value.id&&typeof value.goalId==='string'&&value.goalId?{id:value.id,goalId:value.goalId}:null}catch{return null}
  }
  function forgetLink(){if(owner)try{sessionStorage.removeItem(LINK_KEY+owner)}catch{}}
+ // Exact owner-authorized task + association reads. No all-history scan.
+ async function readExactTask(id){
+  if(!tokenScope()||!id)throw new Error('原任务未核实。');
+  const currentOwner=owner;
+  const query=new URLSearchParams({action:'get',task_id:id});
+  try{
+   const r=await client.tasksRequest('GET',null,'?'+query);
+   if(tokenScope()!==currentOwner||r?.success!==true||r.task?.id!==id||!['open','completed'].includes(r.task.status))throw new Error('原任务身份或状态未核实。');
+   const meta=r.task.schedule?[{...r.task.schedule,google_task_id:id}]:[];
+   const [row]=taskRows([fromDatabaseTask(r.task)],[],{schedules:meta});
+   if(!row)throw new Error('原任务未核实。');
+   return row;
+  }catch(e){
+   if(tokenScope()===currentOwner&&e?.status===404&&e?.code==='TASK_NOT_FOUND')return null;
+   throw e;
+  }
+ }
+ async function readExactLink(id){
+  const currentOwner=tokenScope();
+  if(!currentOwner||!id)throw new Error('原任务未核实。');
+  const query=new URLSearchParams({google_task_id:'eq.'+id,select:'google_task_id,goal_plan_id',limit:'2'});
+  const rows=await client.authenticatedRequest('/rest/v1/task_context_links?'+query,{method:'GET'});
+  if(tokenScope()!==currentOwner||!Array.isArray(rows)||rows.length>1||rows.some(r=>r.google_task_id!==id))throw new Error('目标关联尚未核实。');
+  return rows[0]||null;
+ }
+ async function verifyLink(id){
+  const [task,link]=await Promise.all([readExactTask(id),readExactLink(id)]);
+  return {task:task?{...task,goal:link?.goal_plan_id||undefined}:null,linkedGoal:link?.goal_plan_id||null};
+ }
  async function retryGoalLink(id,goalId){
   if(!owner||!id||!goalId)throw new Error('原任务或目标未核实。');
-  const [rows,links,availableGoals]=await Promise.all([client.getTasks(),client.listTaskContextLinks(),goals()]);
-  if(!rows.some(t=>t.id===id&&t.status!=='cancelled')||!availableGoals.some(g=>g.id===goalId&&g.status!=='Completed')||!Array.isArray(links))throw new Error('原任务或目标未核实。');
-  const existing=links.find(l=>l.google_task_id===id);
-  if(existing?.goal_plan_id===goalId)return;
-  if(existing)throw new Error('原任务已有其他关联，不能覆盖。');
+  const [checked,availableGoals]=await Promise.all([verifyLink(id),goals()]);
+  if(!checked.task||!availableGoals.some(g=>g.id===goalId&&!['Completed','Archived'].includes(g.status)))throw new Error('原任务或目标未核实。');
+  if(checked.linkedGoal===goalId)return checked.task;
+  if(checked.linkedGoal)throw new Error('原任务已有其他关联，不能覆盖。');
   const u=await client.getUser();if(u?.id!==owner)throw new Error('账号已变化，请重新登录核对。');
-  // Conflict-ignore prevents a concurrent association from being overwritten.
   await client.authenticatedRequest('/rest/v1/task_context_links?on_conflict=owner_id%2Cgoogle_task_id&select=*',{method:'POST',headers:{Prefer:'resolution=ignore-duplicates,return=representation'},body:JSON.stringify({google_task_id:id,goal_plan_id:goalId})},{retry:false});
-  const confirmed=await client.listTaskContextLinks();
-  if(!Array.isArray(confirmed)||!confirmed.some(l=>l.google_task_id===id&&l.goal_plan_id===goalId))throw new Error('目标关联尚未确认，未覆盖其他关联。');
+  const confirmed=await verifyLink(id);
+  if(!confirmed.task||confirmed.linkedGoal!==goalId)throw new Error('目标关联尚未确认，未覆盖其他关联。');
+  return confirmed.task;
+ }
+ async function historyPage(cursor=''){
+  const currentOwner=tokenScope();
+  if(!currentOwner)throw new Error('账号未核实。');
+  if(typeof cursor!=='string'||cursor.length>2048)throw new Error('历史游标无效。');
+  const q=new URLSearchParams({resource:'completed_history',cursor});
+  const r=await client.tasksRequest('GET',null,'?'+q);
+  if(tokenScope()!==currentOwner||r?.historyWindow!==true||!Array.isArray(r.tasks)||r.tasks.length>500||
+     !r.tasks.every(t=>t.id&&t.status==='completed')||!Number.isInteger(r.scanned)||r.scanned<r.tasks.length||r.scanned>500||
+     !(r.nextCursor===null||typeof r.nextCursor==='string'&&r.nextCursor.length>0&&r.nextCursor.length<=2048&&r.nextCursor!==cursor))throw new Error('历史分页未核实。');
+  const unique=[...new Map(r.tasks.map(t=>[t.id,t])).values()];
+  return {rows:taskRows(unique.map(fromDatabaseTask),[],{}),nextCursor:r.nextCursor,scanned:r.scanned};
  }
  async function calendar(from,to){
   return await takeOpening('calendar',from+'/'+to)??readCalendar(client,from,to);
@@ -190,18 +231,19 @@ export function createPlannerBridge(){
   if(t.previous&&!validFollowUpDate(t.date))throw new Error('请选定跟进日期再保存。');
   const data={title:normalizeTitle(t.title),notes:notesWithPrevious(t.note,t.previous),dueDate:t.date||null,source:'manual',originalIntent:t.title,idempotency_key:t.mutationKey};
   if(t.previous)Object.assign(data,{task_type:'follow_up',follow_up_of:t.previous.id,requested_date:t.date});
-  if(!t.previous&&t.mutationKey){
+  if(t.mutationKey){
    const receipt=await client.createTask(data,{fullResponse:true});
    const confirmedCreate=verifiedTaskCreate(receipt,data);
+   if(t.previous&&(confirmedCreate===t.previous.id||splitFollowUpNote(receipt.task.notes).previous?.id!==t.previous.id))throw new Error('跟进待办身份尚未核实。');
    let linked=true;
-   if(t.goal){try{await client.linkTaskContext(confirmedCreate,t.goal)}catch{linked=false}}
+   if(t.goal){try{await retryGoalLink(confirmedCreate,t.goal)}catch{linked=false}}
    return {linked,confirmedCreate};
   }
   const added=await client.createTask(data);
   if(t.previous&&(!added?.id||added.id===t.previous.id||date(added.dueDate||added.date)!==t.date||splitFollowUpNote(added.notes).previous?.id!==t.previous.id)){
    throw new Error('跟进待办尚未核实，请刷新查看；不要重复创建。');
   }
-  if(t.goal){try{await client.linkTaskContext(added.id,t.goal)}catch{return {linked:false}}}
+  if(t.goal){try{await retryGoalLink(added.id,t.goal)}catch{return {linked:false}}}
   return {linked:true,confirmedCreate:added.id};
  }
  async function goals(){
@@ -238,5 +280,5 @@ export function createPlannerBridge(){
   const stored=readStars(owner);
   stored[id]=on;localStorage.setItem('personal-os-planner-stars-v1:'+owner,JSON.stringify(stored));
  }
- return {prime,session,account:()=>owner,login,tasks,calendar,saveTask,goals,saveGoal,changeGoalArchive,rememberCompletion,pendingCompletion,forgetCompletion,rememberLink,pendingLink,forgetLink,retryGoalLink,complete:(id,on)=>on?client.completeTask(id,true,{fullResponse:true}):client.reopenTask(id,{fullResponse:true}),star};
+ return {prime,session,account:()=>owner,login,tasks,calendar,saveTask,goals,saveGoal,changeGoalArchive,rememberCompletion,pendingCompletion,forgetCompletion,rememberLink,pendingLink,forgetLink,retryGoalLink,readExactTask,verifyLink,historyPage,complete:(id,on)=>on?client.completeTask(id,true,{fullResponse:true}):client.reopenTask(id,{fullResponse:true}),star};
 }

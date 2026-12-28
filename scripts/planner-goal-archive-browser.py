@@ -74,7 +74,7 @@ async def main():
    await expect(page.get_by_text('合成已完成目标',exact=True)).to_be_visible()
    await expect(page.get_by_role('button',name='关联任务',exact=True)).to_be_visible()
    await page.get_by_role('button',name='关联任务',exact=True).click()
-   await expect(page.get_by_text('合成关联待办',exact=True)).to_be_visible()
+   await expect(page.locator('.task-area').get_by_text('合成关联待办',exact=True)).to_be_visible()
    await expect(page.get_by_role('button',name='记目标待办')).to_be_disabled()
    await page.get_by_role('button',name='返回长期目标').click()
    await page.get_by_role('button',name='恢复为进行中').click()

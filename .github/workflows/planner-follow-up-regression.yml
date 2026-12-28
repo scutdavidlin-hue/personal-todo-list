@@ -5,6 +5,8 @@ on:
       - 'planner/**'
       - 'planner-source/**'
       - 'sw.js'
+      - 'supabase/functions/google-tasks/index.ts'
+      - 'supabase/functions/_shared/history-page.js'
       - '.github/workflows/planner-follow-up-regression.yml'
   push:
     branches: [pos-task-continuity-v8]
@@ -20,4 +22,4 @@ jobs:
         with:
           node-version: '22'
       - name: Planner bridge, task continuity, and regression tests
-        run: node --test planner-source/*.test.mjs
+        run: node --experimental-strip-types --test planner-source/*.test.mjs

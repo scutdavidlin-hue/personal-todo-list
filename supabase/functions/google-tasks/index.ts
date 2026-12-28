@@ -1,3 +1,4 @@
+import { completedHistoryWindow } from '../_shared/history-page.js';
 import { applyTaskSchedulePatch } from "../_shared/schedule-core.js";
 import { writeReceipt } from "../_shared/write-receipt.js";
 import {
@@ -765,6 +766,21 @@ Deno.serve(async (request) => {
     if (request.method === "GET") {
       const url = new URL(request.url);
       if (url.searchParams.get("resource") === "requests") return json(await intakeProxy(user.id,"list",{offset:url.searchParams.get("offset")}));
+      if (url.searchParams.get("resource") === "completed_history") {
+        const cursor = url.searchParams.get("cursor") || "";
+        if (cursor.length > 2048) throw new ApiError("历史游标无效", 400, "INVALID_HISTORY_CURSOR");
+        const google = await context(user.id);
+        // Owner and selected tasklist come only from authenticated context,
+        // never from the incoming cursor or request parameters.
+        const window = await completedHistoryWindow(async (pageToken: string) => {
+          const params = new URLSearchParams({maxResults:"100", showCompleted:"true", showHidden:"true", showDeleted:"false"});
+          if(pageToken)params.set("pageToken", pageToken);
+          const page = await googleRequest(google.accessToken, `${taskPath(google.tasklist_id)}?${params}`);
+          return {items: (page?.items || []).filter((task: Record<string,unknown>) => !task.deleted)
+            .map((task: Record<string,unknown>) => toTaskModel(task, google.tasklist_id)), nextPageToken: page?.nextPageToken || ""};
+        }, cursor);
+        return json(window);
+      }
       if (url.searchParams.get("resource") === "tasklists") {
         const google = await context(user.id);
         return json({ taskLists: await listTaskLists(google.accessToken), selectedTaskListId: google.tasklist_id });
