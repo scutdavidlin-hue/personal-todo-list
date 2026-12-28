@@ -57,7 +57,7 @@ function byDay<T>(items:T[],days:(item:T)=>string[]){
 type CompletionReceipt={id:string,done:boolean,date:string};
 type TaskRows=Task[] & {readCompleteness?:{links:boolean,schedules:boolean}};
 const taskReadState=(rows:TaskRows)=>rows.readCompleteness?.schedules&&rows.readCompleteness?.links?'任务已同步':'任务已读取，排程或目标关联未读全';
-type Bridge={prime?(from:string,to:string):void;session():Promise<boolean>;account():string;login():void;tasks(onCore?:(rows:Task[])=>void):Promise<TaskRows>;rememberCompletion(check:CompletionReceipt):void;pendingCompletion():CompletionReceipt|null;forgetCompletion():void;rememberLink(check:{id:string,goalId:string}):void;pendingLink():{id:string,goalId:string}|null;forgetLink():void;retryGoalLink(id:string,goalId:string):Promise<void>;calendar(from:string,to:string):Promise<{items:Entry[],partial:boolean}>;saveTask(t:Task):Promise<{linked:boolean,confirmedEdit?:Partial<Task>,confirmedCreate?:string}>;goals():Promise<Goal[]>;saveGoal(g:Goal,body?:string):Promise<Goal>;complete(id:string,on:boolean):Promise<unknown>;star(id:string,on:boolean):void};
+type Bridge={prime?(from:string,to:string):void;session():Promise<boolean>;account():string;login():void;tasks(onCore?:(rows:Task[])=>void,onOpen?:(rows:Task[])=>void):Promise<TaskRows>;rememberCompletion(check:CompletionReceipt):void;pendingCompletion():CompletionReceipt|null;forgetCompletion():void;rememberLink(check:{id:string,goalId:string}):void;pendingLink():{id:string,goalId:string}|null;forgetLink():void;retryGoalLink(id:string,goalId:string):Promise<void>;calendar(from:string,to:string):Promise<{items:Entry[],partial:boolean}>;saveTask(t:Task):Promise<{linked:boolean,confirmedEdit?:Partial<Task>,confirmedCreate?:string}>;goals():Promise<Goal[]>;saveGoal(g:Goal,body?:string):Promise<Goal>;complete(id:string,on:boolean):Promise<unknown>;star(id:string,on:boolean):void};
 const ROOT='/personal-todo-list/planner/';
 const shanghaiDay=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'});
 const todayISO=()=>shanghaiDay.format(new Date());
@@ -79,7 +79,7 @@ export default function Page(){
  const fmt=(date:string)=>formatPlannerDate(date,today);
  const [filter,setFilter]=useState<'all'|'star'|'done'|'unscheduled'>('all'),[task,setTask]=useState<Task|null>(null),[goal,setGoal]=useState<Goal|null>(null),[event,setEvent]=useState<Entry|null>(null),[toast,setToast]=useState('');
  const [status,setStatus]=useState<'checking'|'login'|'ready'|'error'>('checking'),[refreshTick,setRefreshTick]=useState(0),[taskState,setTaskState]=useState(''),[calState,setCalState]=useState(''),[goalState,setGoalState]=useState('正在读取备忘…'),[busy,setBusy]=useState(false),[fault,setFault]=useState(''),[discard,setDiscard]=useState(false),[composing,setComposing]=useState(false);
- const [mounted,setMounted]=useState(false);
+ const [mounted,setMounted]=useState(false),[openPreviewOnly,setOpenPreviewOnly]=useState(false);
  const [tasksDate,setTasksDate]=useState(''),[todaySpecialEvents,setTodaySpecialEvents]=useState<{date:string,titles:string[]}>({date:'',titles:[]});
  const [tasksGoalId,setTasksGoalId]=useState(''),[goalPeekId,setGoalPeekId]=useState('');
  const goalBackScroll=useRef(0);const restoreGoalScroll=useRef(false);
@@ -144,7 +144,7 @@ export default function Page(){
  function reconnect(){bridge.current?.login()}
  useEffect(()=>{
   if(status!=='ready')return;
-  const refresh=()=>{const now=todayISO();setToday(now);if(document.visibilityState==='visible'&&!dlg.current?.open&&!operation.current&&Date.now()-lastAutoRefresh.current>=15000){lastAutoRefresh.current=Date.now();requestRefresh()}};
+  const refresh=()=>{const now=todayISO();setToday(now);if(document.visibilityState==='visible'&&!dlg.current?.open&&!operation.current&&!reading.current&&Date.now()-lastAutoRefresh.current>=15000){lastAutoRefresh.current=Date.now();requestRefresh()}};
   window.addEventListener('focus',refresh);window.addEventListener('online',refresh);document.addEventListener('visibilitychange',refresh);
   const clock=setInterval(()=>setToday(todayISO()),30000);
   return()=>{clearInterval(clock);window.removeEventListener('focus',refresh);window.removeEventListener('online',refresh);document.removeEventListener('visibilitychange',refresh)};
@@ -156,11 +156,13 @@ export default function Page(){
   const c=bridge.current;
   let valid=true;const epoch=++ticket.current;reading.current=true;setTaskState('正在读取任务…');
   void c.tasks(hasTasks.current?undefined:rows=>{
-   if(valid&&ticket.current===epoch){setTasks(rows);hasTasks.current=true;setTaskState('任务已载入，正在同步排程…')}
-  }).then(rows=>{if(valid&&ticket.current===epoch){setTasks(rows);hasTasks.current=true;setTaskState(taskReadState(rows))}}).catch(e=>{
+   if(valid&&ticket.current===epoch){setTasks(rows);setOpenPreviewOnly(false);hasTasks.current=true;setTaskState('任务已载入，正在同步排程…')}
+  },hasTasks.current?undefined:rows=>{
+   if(valid&&ticket.current===epoch){setTasks(rows);setOpenPreviewOnly(true);hasTasks.current=true;setTaskState('待办已载入，正在读取历史与排程…')}
+  }).then(rows=>{if(valid&&ticket.current===epoch){setTasks(rows);setOpenPreviewOnly(false);hasTasks.current=true;setTaskState(taskReadState(rows))}}).catch(e=>{
    if(!valid||ticket.current!==epoch)return;
    setTaskState((hasTasks.current?'显示上次同步结果，':'')+'任务未能读取：'+errText(e));
-   if(authError(e)&&!hasTasks.current){setFault(errText(e));setStatus('login')}
+   if(authError(e)){setTasks([]);setOpenPreviewOnly(false);hasTasks.current=false;setFault(errText(e));setStatus('login')}
   }).finally(()=>{if(ticket.current===epoch)reading.current=false});
   return()=>{valid=false};
  },[status,refreshTick,taskReadTick]);
@@ -288,7 +290,7 @@ export default function Page(){
  function verifyPendingWrite(){
   if(operation.current||status!=='ready')return;
   void operate(async c=>{
-   const rows=await c.tasks();setTasks(rows);hasTasks.current=true;setTaskState(taskReadState(rows));
+   const rows=await c.tasks();setTasks(rows);setOpenPreviewOnly(false);hasTasks.current=true;setTaskState(taskReadState(rows));
    if(completionCheck){
     const actual=rows.find(row=>row.id===completionCheck.id);
     if(!actual){setCompletionCheck({...completionCheck,missing:true,error:'已回读，但没有找到原任务。可停止核对，不代表任务已完成。'});return '未找到原任务；未再次写入';}
@@ -313,7 +315,7 @@ export default function Page(){
   const check=linkCheck;
   void operate(async c=>{
    await c.retryGoalLink(check.id,check.goalId);
-   const rows=await c.tasks();setTasks(rows);hasTasks.current=true;setTaskState(taskReadState(rows));
+   const rows=await c.tasks();setTasks(rows);setOpenPreviewOnly(false);hasTasks.current=true;setTaskState(taskReadState(rows));
    if(!rows.readCompleteness?.links||!goalLinkReadback(rows,check).verified)throw new Error('关联尚未核实，请刷新核对。');
    c.forgetLink?.();setLinkCheck(null);return '已关联原任务，没有重复新建';
   },false,error=>setToast('关联未完成：'+error),'local',true);
@@ -369,7 +371,7 @@ export default function Page(){
   changeOrdinary(updateCreate(ordinaryRef.current,key,{status:'sending',error:undefined}));
   void operate(async c=>{
    // Read before retrying an uncertain operation; only the original idempotency key may be replayed.
-   if(wasRetry){const rows=await c.tasks();setTasks(rows);hasTasks.current=true;setTaskState(taskReadState(rows))}
+   if(wasRetry){const rows=await c.tasks();setTasks(rows);setOpenPreviewOnly(false);hasTasks.current=true;setTaskState(taskReadState(rows))}
    const result=await c.saveTask(row.draft);
    if(!result.confirmedCreate)throw new Error('新任务的保存结果尚未确认。');
    showVerifiedCreate(row.draft,result.confirmedCreate,result.linked);
@@ -533,7 +535,8 @@ export default function Page(){
    {!tasksDate&&!tasksGoalId&&<div className="task-filters" aria-label="任务筛选">{([['all','全部待办'],['star','星标'],['unscheduled','未定日期'],['done','已完成']] as const).map(([k,l])=><button key={k} aria-pressed={!tasksDate&&filter===k} onClick={()=>{if(tasksDate||filter!==k){setTasksDate('');setVisibleTaskCount(TASK_PAGE_SIZE);setFilter(k)}}}>{l}</button>)}</div>}
    {tasksDate&&dateEvents.length>0&&<section className="date-events-inline" aria-label="当日日程">{dateEvents.map(e=><button className="day-event" key={e.id} onClick={()=>setEvent(e)}><time>{e.time}{e.length?'–'+e.length:''}</time><strong>{e.title}</strong></button>)}</section>}
    <section className="list-panel chrono" aria-label="按日期排列的任务">
-    {groups.length?visibleRows:<div className="empty"><Icon name="today" size={25}/><strong>{!hasTasks.current?(taskState.includes('未能')?'暂未读到任务':'正在同步任务…'):'这里还没有任务'}</strong>{hasTasks.current&&<span>{tasksDate?'这一天还没有任务。':'新记录随时能放进来。'}</span>}</div>}
+    {openPreviewOnly&&<p role="status">仅显示已读待办，历史与排程尚未读全。</p>}
+    {groups.length?visibleRows:<div className="empty"><Icon name="today" size={25}/><strong>{!hasTasks.current?(taskState.includes('未能')?'暂未读到任务':'正在同步任务…'):openPreviewOnly?'对应记录尚未读全':'这里还没有任务'}</strong>{hasTasks.current&&!openPreviewOnly&&<span>{tasksDate?'这一天还没有任务。':'新记录随时能放进来。'}</span>}</div>}
     {filteredTasks.length>visibleTaskCount&&<button className="textbtn task-show-more" onClick={()=>setVisibleTaskCount(n=>n+TASK_MORE_SIZE)}>显示更多任务（剩 {filteredTasks.length-visibleTaskCount} 条）</button>}
    </section>
    {showDateWaypoints({view,tasksDate,tasksGoalId,hasRead:hasTasks.current,recordCount:filteredTasks.length,visibleCount:visibleTaskCount,eventCount:dateEvents.length})&&<section className="day-route-tail" aria-label="其他有待办的日期" data-settled={nearbyDates.settled}>
