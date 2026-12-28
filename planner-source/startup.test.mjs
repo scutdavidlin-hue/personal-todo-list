@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
+import {createHash} from 'node:crypto';
 
 test('opening preloads just the public bridge, ahead of app scripts',()=>{
  const html=readFileSync(new URL('../planner/index.html',import.meta.url),'utf8');
- const start='<head><link rel="modulepreload" href="/personal-todo-list/planner/cloud-bridge.mjs"/>';
+ const filename='cloud-bridge-'+createHash('sha256').update(readFileSync(new URL('../planner/cloud-bridge.mjs',import.meta.url))).digest('hex').slice(0,16)+'.mjs';
+ const start='<head><link rel="modulepreload" href="/personal-todo-list/planner/'+filename+'"/>';
  assert.ok(html.includes(start));
  assert.equal((html.match(/rel="modulepreload"/g)||[]).length,1);
 });

@@ -192,6 +192,7 @@ export function createPlannerBridge(){
   if(typeof cursor!=='string'||cursor.length>2048)throw new Error('历史游标无效。');
   const q=new URLSearchParams({resource:'completed_history',cursor});
   const r=await client.tasksRequest('GET',null,'?'+q);
+  if(tokenScope()===currentOwner&&r?.historyWindow!==true&&Array.isArray(r?.tasks))throw new Error('历史接口尚未提供分页能力，请刷新后重试；已读记录保留。');
   if(tokenScope()!==currentOwner||r?.historyWindow!==true||!Array.isArray(r.tasks)||r.tasks.length>500||
      !r.tasks.every(t=>t.id&&t.status==='completed')||!Number.isInteger(r.scanned)||r.scanned<r.tasks.length||r.scanned>500||
      !(r.nextCursor===null||typeof r.nextCursor==='string'&&r.nextCursor.length>0&&r.nextCursor.length<=2048&&r.nextCursor!==cursor))throw new Error('历史分页未核实。');

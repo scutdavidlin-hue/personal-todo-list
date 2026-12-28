@@ -1,5 +1,6 @@
 'use client';
 import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
+import {BRIDGE_FILE} from './bridge-version';
 import type {Goal} from './GoalBoard';
 import {orderPinnedGoals,toggleGoalPin} from './goal-pin.mjs';
 import {OTHER_GOALS,goalWindow,periodLabel} from '../public/goal-periods.mjs';
@@ -57,8 +58,17 @@ function byDay<T>(items:T[],days:(item:T)=>string[]){
 type CompletionReceipt={id:string,done:boolean,date:string};
 type TaskRows=Task[] & {historyPartial?:boolean;readCompleteness?:{links:boolean,schedules:boolean}};
 const taskReadState=(rows:TaskRows)=>rows.historyPartial?'历史未读全，已刷新待办':rows.readCompleteness?.schedules&&rows.readCompleteness?.links?'任务已同步':'任务已读取，排程或目标关联未读全';
-type Bridge={prime?(from:string,to:string):void;session():Promise<boolean>;account():string;login():void;tasks(onCore?:(rows:Task[])=>void,onOpen?:(rows:Task[])=>void,allowPartial?:boolean):Promise<TaskRows>;rememberCompletion(check:CompletionReceipt):void;pendingCompletion():CompletionReceipt|null;forgetCompletion():void;rememberLink(check:{id:string,goalId:string}):void;pendingLink():{id:string,goalId:string}|null;forgetLink():void;retryGoalLink(id:string,goalId:string):Promise<Task>;readExactTask(id:string):Promise<Task|null>;verifyLink(id:string):Promise<{task:Task|null,linkedGoal:string|null}>;historyPage(cursor?:string):Promise<{rows:Task[],nextCursor:string|null,scanned:number}>;calendar(from:string,to:string):Promise<{items:Entry[],partial:boolean}>;saveTask(t:Task):Promise<{linked:boolean,confirmedEdit?:Partial<Task>,confirmedCreate?:string}>;goals():Promise<Goal[]>;saveGoal(g:Goal,body?:string):Promise<Goal>;changeGoalArchive(id:string,archived:boolean):Promise<Goal>;complete(id:string,on:boolean):Promise<unknown>;star(id:string,on:boolean):void};
+type Bridge={prime?(from:string,to:string):void;session():Promise<boolean>;account():string;login():void;tasks(onCore?:(rows:Task[])=>void,onOpen?:(rows:Task[])=>void,allowPartial?:boolean):Promise<TaskRows>;rememberCompletion(check:CompletionReceipt):void;pendingCompletion():CompletionReceipt|null;forgetCompletion():void;rememberLink(check:{id:string,goalId:string}):void;pendingLink():{id:string,goalId:string}|null;forgetLink():void;retryGoalLink(id:string,goalId:string):Promise<Task|void>;readExactTask?(id:string):Promise<Task|null>;verifyLink?(id:string):Promise<{task:Task|null,linkedGoal:string|null}>;historyPage?(cursor?:string):Promise<{rows:Task[],nextCursor:string|null,scanned:number}>;calendar(from:string,to:string):Promise<{items:Entry[],partial:boolean}>;saveTask(t:Task):Promise<{linked:boolean,confirmedEdit?:Partial<Task>,confirmedCreate?:string}>;goals():Promise<Goal[]>;saveGoal(g:Goal,body?:string):Promise<Goal>;changeGoalArchive(id:string,archived:boolean):Promise<Goal>;complete(id:string,on:boolean):Promise<unknown>;star(id:string,on:boolean):void};
 const ROOT='/personal-todo-list/planner/';
+const BRIDGE_MISMATCH='工作台版本尚未同步，请刷新后重试；已读记录和原请求保留。';
+const supportsExactRecovery=(c:Bridge|null)=>typeof c?.readExactTask==='function'&&typeof c?.verifyLink==='function';
+async function loadPlannerModule(){
+ // Immutable bridge matches this build. A stale cached shell may run after
+ // rollback; the stable bridge is a read-compatible fallback, with capability
+ // guards before any new/recovery action.
+ try{return await import(/* webpackIgnore: true */ ROOT+BRIDGE_FILE)}
+ catch{return await import(/* webpackIgnore: true */ ROOT+'cloud-bridge.mjs')}
+}
 const shanghaiDay=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'});
 const todayISO=()=>shanghaiDay.format(new Date());
 // Limit the first paint; every pending task remains available via Show more.
@@ -79,6 +89,7 @@ export default function Page(){
  const fmt=(date:string)=>formatPlannerDate(date,today);
  const [filter,setFilter]=useState<'all'|'star'|'done'|'unscheduled'>('all'),[task,setTask]=useState<Task|null>(null),[goal,setGoal]=useState<Goal|null>(null),[event,setEvent]=useState<Entry|null>(null),[toast,setToast]=useState('');
  const [status,setStatus]=useState<'checking'|'login'|'ready'|'error'>('checking'),[refreshTick,setRefreshTick]=useState(0),[taskState,setTaskState]=useState(''),[calState,setCalState]=useState(''),[goalState,setGoalState]=useState('正在读取备忘…'),[busy,setBusy]=useState(false),[fault,setFault]=useState(''),[discard,setDiscard]=useState(false),[composing,setComposing]=useState(false);
+ const [bridgeNeedsUpdate,setBridgeNeedsUpdate]=useState(false);
  const [mounted,setMounted]=useState(false),[openPreviewOnly,setOpenPreviewOnly]=useState(false),[goalRemoveConfirm,setGoalRemoveConfirm]=useState(false),[goalArchiveOpen,setGoalArchiveOpen]=useState(false),[goalArchiveLimit,setGoalArchiveLimit]=useState(20);
  const [tasksDate,setTasksDate]=useState(''),[todaySpecialEvents,setTodaySpecialEvents]=useState<{date:string,titles:string[]}>({date:'',titles:[]});
  const [tasksGoalId,setTasksGoalId]=useState(''),[goalPeekId,setGoalPeekId]=useState('');
@@ -219,9 +230,10 @@ export default function Page(){
      await new Promise(r=>setTimeout(r,120));
     }
    };
-   const [mod]=await Promise.all([import(/* webpackIgnore: true */ ROOT+'cloud-bridge.mjs'),configReady()]);
+   const [mod]=await Promise.all([loadPlannerModule(),configReady()]);
    if(!valid)return;
    bridge.current=mod.createPlannerBridge();
+   setBridgeNeedsUpdate(!supportsExactRecovery(bridge.current)||typeof bridge.current?.historyPage!=='function');
    bridge.current!.prime?.(initialRange.current.from,initialRange.current.to);
    const ok=await bridge.current!.session();
    if(valid){lastAutoRefresh.current=Date.now();if(ok){const saved=readOutbox<Task>(sessionStorage,bridge.current!.account());ordinaryRef.current=saved;setOrdinarySaves(saved);const receipt=bridge.current!.pendingCompletion?.();if(receipt)setCompletionCheck({...receipt,title:'原任务',error:'重新连接后，请先回读核对。'});const relation=bridge.current!.pendingLink?.();if(relation)setLinkCheck({...relation,title:'原任务'})}setStatus(ok?'ready':'login')}
@@ -312,6 +324,7 @@ export default function Page(){
   }
   void operate(async c=>{
    if(completionCheck){
+    if(typeof c.readExactTask!=='function')throw new Error(BRIDGE_MISMATCH);
     const actual=await c.readExactTask(completionCheck.id);
     if(!actual){setCompletionCheck({...completionCheck,missing:true,error:'已回读，但没有找到原任务。可停止核对，不代表任务已完成。'});setTasks(rows=>rows.filter(t=>t.id!==completionCheck.id));setHistoryWindow(w=>w?{...w,rows:w.rows.filter(t=>t.id!==completionCheck.id)}:w);return '未找到原任务；未再次写入';}
     mergeVerifiedTask(actual);c.forgetCompletion?.();setCompletionCheck(null);
@@ -319,6 +332,7 @@ export default function Page(){
     return '已回读：原任务状态未改变。可重新操作';
    }
    if(linkCheck){
+    if(typeof c.verifyLink!=='function')throw new Error(BRIDGE_MISMATCH);
     const result=await c.verifyLink(linkCheck.id);
     if(result.task){
      // For an exact link check, absence is authoritative for this ID only.
@@ -340,8 +354,9 @@ export default function Page(){
   if(!linkCheck||operation.current||status!=='ready')return;
   const check=linkCheck;
   void operate(async c=>{
+   if(!supportsExactRecovery(c))throw new Error(BRIDGE_MISMATCH);
    const row=await c.retryGoalLink(check.id,check.goalId);
-   if(row.id!==check.id||row.goal!==check.goalId)throw new Error('关联尚未核实，请刷新核对。');
+   if(!row||row.id!==check.id||row.goal!==check.goalId)throw new Error('关联尚未核实，请刷新核对。');
    mergeVerifiedTask(row);
    c.forgetLink?.();setLinkCheck(null);return '已关联原任务，没有重复新建';
   },false,error=>setToast('关联未完成：'+error),'local',true);
@@ -349,6 +364,7 @@ export default function Page(){
  async function readHistory(cursors:string[]){
   if(historyPending.current||operation.current||reading.current||status!=='ready'||!openPreviewOnly)return;
   const c=bridge.current;if(!c)return;
+  if(typeof c.historyPage!=='function'){setHistoryFault(BRIDGE_MISMATCH);return}
   historyPending.current=true;const epoch=++historyTicket.current,account=c.account();
   setHistoryBusy(true);setHistoryFault('');
   try{
@@ -370,6 +386,7 @@ export default function Page(){
  }
  function saveFollowUp(draft:Task){
   if(operation.current||status!=='ready')return;
+  if(!supportsExactRecovery(bridge.current)){setFault(BRIDGE_MISMATCH);setToast(BRIDGE_MISMATCH);return}
   draft={...draft,mutationKey:draft.mutationKey||'planner:'+globalThis.crypto.randomUUID()};
   close();
   setFollowUpSave({draft,status:'sending'});
@@ -437,6 +454,7 @@ export default function Page(){
  },[status,busy,ordinarySaves]);
  function saveNewTask(draft:Task){
   if(operation.current||status!=='ready')return;
+  if(!supportsExactRecovery(bridge.current)){setFault(BRIDGE_MISMATCH);setToast(BRIDGE_MISMATCH);return}
   const input={...draft,mutationKey:draft.mutationKey||'planner:'+globalThis.crypto.randomUUID()};
   close();setNewSave({draft:input,status:'sending'});
   void operate(async c=>{
@@ -580,6 +598,7 @@ export default function Page(){
    <MonthNotes month={month} today={today} family={familyNotes}/>
   </div>}
   {canSeeLayout&&view==='tasks'&&<div className="task-area">
+   {bridgeNeedsUpdate&&<p className="queue-tail-caution" role="status">工作台版本尚未同步 · 待办可继续查看，历史和精确核对需刷新后使用。</p>}
    {!tasksDate&&!tasksGoalId&&<div className="task-overview" aria-label="任务概览">{hasTasks.current?<><strong>{queueSettled?'待办':'已读待办'} {taskCounts.open}</strong><span>今天 {taskCounts.today} · 星标 {taskCounts.star}</span></>:<span>{taskState.includes('未能')?'任务暂未读到':'正在读任务'}</span>}</div>}
 
    {tasksDate&&<section className="task-date-context" aria-label="日期范围"><div className="date-scope-controls"><button className="icon-button prev" aria-label="前一天" onClick={()=>openTasksDate(plus(tasksDate,-1))}><Icon name="chevron"/></button><div><strong>{fmt(tasksDate)}的安排</strong><small className="task-lunar-date">{selectedLunar.lunar?'农历'+selectedLunar.lunar+' · ':''}{selectedFocus.tasksSettled?'待办':'已读待办'}{selectedFocus.pending.length} · {selectedFocus.tasksSettled?'完成':'已读完成'}{selectedFocus.completed.length}</small></div><button className="icon-button" aria-label="后一天" onClick={()=>openTasksDate(plus(tasksDate,1))}><Icon name="chevron"/></button></div><div className="date-scope-links"><button type="button" className="textbtn" onClick={returnCalendar}>返回日历</button><button type="button" className="textbtn" onClick={clearTaskScope}>查看全部待办</button><button type="button" className="textbtn" aria-haspopup="dialog" onClick={()=>setAgendaOpen(true)}>{selectedFocus.calendarSettled?'日程':'已读日程'} {dateEvents.length} 项</button></div>{(!selectedFocus.tasksSettled||!selectedFocus.calendarSettled)&&<small role="status">资料未读全或有未确认的操作 · 以下为已读记录</small>}</section>}
