@@ -184,13 +184,13 @@ export function createPlannerBridge(){
   return {linked:true,confirmedCreate:added.id};
  }
  async function goals(){
-  return (await client.listGoals()).filter(g=>g.type==='LongTermItem'&&g.original_input===GOAL_MARK&&!['Archived','Dropped'].includes(g.status)).map(goalView);
+  return (await client.listGoals()).filter(g=>g.type==='LongTermItem'&&g.original_input===GOAL_MARK&&g.status!=='Dropped').map(goalView);
  }
  async function saveGoal(g,body){
   const hasPeriod=typeof g.period==='string'&&(!g.id||g.period!==g.originalPeriod);
   const data={title:g.title,description:g.next,horizon:g.scope,...(hasPeriod?goalPeriodPatch(g.period):{})};
   const changed=typeof body==='string';
-  const status=g.id&&g.period?.startsWith('month:')&&typeof g.done==='boolean'&&g.done!==(g.status==='Completed')?(g.done?'Completed':'Active'):null;
+  const status=g.id&&typeof g.done==='boolean'&&g.done!==(g.status==='Completed')?(g.done?'Completed':'Active'):null;
   const changes=status?{...data,status}:data;
   const payload=changed?{...changes,notes:body}:changes;
   const saved=g.id
@@ -201,9 +201,21 @@ export function createPlannerBridge(){
   if(status&&saved.status!==status)throw new Error('未能确认目标状态，请刷新核对。');
   return goalView(saved);
  }
+ async function changeGoalArchive(id,archived){
+  if(!id)throw new Error('目标不存在');
+  // Reversible removal: the existing owner-only PATCH preserves task context links.
+  const current=(await client.listGoals()).find(g=>g.id===id&&g.type==='LongTermItem'&&g.original_input===GOAL_MARK);
+  if(!current||current.status==='Dropped')throw new Error('目标不存在或不允许修改');
+  const status=archived?'Archived':'Active';
+  if((archived&&current.status==='Archived')||(!archived&&current.status==='Active'))return goalView(current);
+  if(!archived&&current.status!=='Archived')throw new Error('仅可恢复已删除目标');
+  const saved=await client.updateGoal(id,{status,archived_at:archived?new Date().toISOString():null});
+  if(saved.id!==id||saved.status!==status)throw new Error('目标状态尚未确认，请刷新核对。');
+  return goalView(saved);
+ }
  function star(id,on){
   const stored=readStars(owner);
   stored[id]=on;localStorage.setItem('personal-os-planner-stars-v1:'+owner,JSON.stringify(stored));
  }
- return {prime,session,account:()=>owner,login,tasks,calendar,saveTask,goals,saveGoal,rememberCompletion,pendingCompletion,forgetCompletion,rememberLink,pendingLink,forgetLink,retryGoalLink,complete:(id,on)=>on?client.completeTask(id,true,{fullResponse:true}):client.reopenTask(id,{fullResponse:true}),star};
+ return {prime,session,account:()=>owner,login,tasks,calendar,saveTask,goals,saveGoal,changeGoalArchive,rememberCompletion,pendingCompletion,forgetCompletion,rememberLink,pendingLink,forgetLink,retryGoalLink,complete:(id,on)=>on?client.completeTask(id,true,{fullResponse:true}):client.reopenTask(id,{fullResponse:true}),star};
 }

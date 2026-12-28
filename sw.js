@@ -1,6 +1,6 @@
-const CACHE_NAME = "personal-os-shell-planner-20261228-open-preview-34075f58312c";
+const CACHE_NAME = "personal-os-shell-planner-20261228-goal-archive-65e5a8a717e0";
 // Keep exactly the previously published shell for still-open old clients.
-const PREVIOUS_CACHE_NAME = "personal-os-shell-planner-20261227-outbox-36c3cc261145";
+const PREVIOUS_CACHE_NAME = "personal-os-shell-planner-20261228-open-preview-34075f58312c";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -25,12 +25,12 @@ const APP_SHELL = [
   "./planner/goal-periods.mjs",
   "./planner/planner-assets/static/chunks/4bd1b696-92152b0f5947070d.js",
   "./planner/planner-assets/static/chunks/794-3bebb44fc87ca728.js",
-  "./planner/planner-assets/static/chunks/app/layout-dd1e3237741776db.js",
-  "./planner/planner-assets/static/chunks/app/page-3c8569185ee0533d.js",
-  "./planner/planner-assets/static/chunks/main-app-241c71bbff4a84fa.js",
+  "./planner/planner-assets/static/chunks/app/layout-e7211b14acdf6d5a.js",
+  "./planner/planner-assets/static/chunks/app/page-74bf005b3b0bce2d.js",
+  "./planner/planner-assets/static/chunks/main-app-fa0486f4a87395d3.js",
   "./planner/planner-assets/static/chunks/polyfills-42372ed130431b0a.js",
   "./planner/planner-assets/static/chunks/webpack-2f7276e52d2e3215.js",
-  "./planner/planner-assets/static/css/4b41c4da67632e1d.css",
+  "./planner/planner-assets/static/css/e9a232d2a78c2eb3.css",
 ];
 
 self.addEventListener("install", (event) => {
