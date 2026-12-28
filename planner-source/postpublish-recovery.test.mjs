@@ -14,7 +14,11 @@ globalThis.fetch=async(u,opts={})=>{
  const url=new URL(u),method=opts.method||'GET',path=url.pathname,body=opts.body?JSON.parse(opts.body):null;
  assert.equal(url.hostname,'fixture-test.supabase.co');
  if(path==='/auth/v1/user')return Response.json({id:user});
- if(path.endsWith('google-tasks')){if(method!=='GET')writes.push({path,method,body});return Response.json({tasks:[task]})}
+ if(path.endsWith('google-tasks')){
+  if(method!=='GET')writes.push({path,method,body});
+  if(url.searchParams.get('action')==='get')return url.searchParams.get('task_id')===task.id?Response.json({success:true,task}):Response.json({code:'TASK_NOT_FOUND',message:'Task missing'},{status:404});
+  return Response.json({tasks:[task]})
+ }
  if(path.endsWith('task-scheduler'))return scheduleFail?Response.json({message:'schedule unavailable'},{status:503}):Response.json({schedules:[{google_task_id:task.id,scheduled_date:'2026-12-25'}]});
  if(path.endsWith('goals_plans'))return Response.json([{id:'goal-1',type:'LongTermItem',status:'Active',original_input:'personal-os-planner-goal-v1',title:'Goal'}]);
  if(path.endsWith('task_context_links')){

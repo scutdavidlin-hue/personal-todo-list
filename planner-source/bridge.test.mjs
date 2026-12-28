@@ -7,6 +7,7 @@ globalThis.location={origin:'https://example.test',assign(v){authURL=v}};
 globalThis.window={TASK_SYNC_CONFIG:{supabaseUrl:'https://fixture-test.supabase.co',supabaseAnonKey:'synthetic-key-not-a-real-credential'}};
 const sent=[];
 let holdSchedule;
+let linkedFixture=[];
 const task={id:'task-1',title:'Fixture task',notes:'Synthetic note',dueDate:'2026-12-14',status:'open'};
 const fixtureGoal={id:'goal-1',title:'Fixture goal',type:'LongTermItem',status:'Thinking',horizon:'long',notes:'Synthetic memo',description:'Synthetic next step',original_input:'personal-os-planner-goal-v1'};
 const event={id:'event-1',summary:'Fixture event',start:{dateTime:'2026-12-14T09:30:00+08:00'},end:{dateTime:'2026-12-14T10:00:00+08:00'}};
@@ -21,11 +22,12 @@ globalThis.fetch=async(u,opts={})=>{
    const made={...task,title:body.task.title,notes:body.task.notes,dueDate:body.task.dueDate};
    return Response.json({success:true,partial:false,task:made,projection:{success:true},receipt:{task_id:made.id,task_save_status:'verified'}});
   }
+  if(url.searchParams.get('action')==='get')return Response.json({success:true,task});
   return Response.json(verb==='GET'?{tasks:[task]}:{task});
  }
  if(path.endsWith('task-scheduler')&&verb==='GET'&&holdSchedule){await holdSchedule;return Response.json({schedules:[{google_task_id:'task-1',scheduled_date:'2026-12-15'}]})}
  if(path.endsWith('task-scheduler'))return Response.json(verb==='GET'?{schedules:[]}:{date_from:body.date_from,date_to:body.date_to,events:[event]});
- if(path.endsWith('task_context_links'))return Response.json(verb==='GET'?[]:[{google_task_id:'task-1',goal_plan_id:'goal-1'}]);
+ if(path.endsWith('task_context_links')){if(verb==='POST')linkedFixture=[{google_task_id:'task-1',goal_plan_id:'goal-1'}];return Response.json(linkedFixture);}
  if(path.endsWith('goals_plans')){if(verb==='PATCH')Object.assign(fixtureGoal,body);if(verb==='POST')return Response.json([{id:'created',...body}]);return Response.json(verb==='GET'?[fixtureGoal,{...fixtureGoal,id:'legacy',original_input:'old data'}]:[fixtureGoal]);}
  throw Error('Unexpected fixture route');
 };
@@ -59,7 +61,7 @@ assert.deepEqual(await b.goals(),[{id:'goal-1',title:'Fixture goal',scope:'long'
 b.star('task-1',true);assert.equal((await b.tasks())[0].star,true);
 const linkedSaved=await b.saveTask({id:'',title:'New synthetic task',date:'2026-12-16',note:'memo',goal:'goal-1',mutationKey:'synthetic-unique-key'});
 assert.deepEqual(linkedSaved,{linked:true,confirmedCreate:'task-1'});
-assert.equal(sent.at(-1).body.goal_plan_id,'goal-1');
+assert.equal(sent.find(x=>x.path.endsWith('task_context_links')&&x.verb==='POST').body.goal_plan_id,'goal-1');
 assert.equal(sent.find(x=>x.body?.action==='create').headers.get('Idempotency-Key'),'synthetic-unique-key');
 assert.equal(sent.find(x=>x.body?.action==='create').body.task.dueDate,'2026-12-16');
 await b.saveTask({id:'task-1',title:'Edit task',date:'2026-12-14',originalDate:'2026-12-14',note:'memo'});assert(!('due' in sent.at(-1).body.changes));
