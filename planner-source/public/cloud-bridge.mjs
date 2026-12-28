@@ -65,15 +65,28 @@ export function createPlannerBridge(){
    throw error;
   }
  }
- async function tasks(onCore){
+ async function tasks(onCore,onOpen){
   const links=client.listTaskContextLinks().then(x=>Array.isArray(x)?x:null).catch(()=>null);
   const schedules=client.listSchedules().then(x=>Array.isArray(x?.schedules)&&!x.hasMore&&!x.partial?x:null).catch(()=>null);
-  const rows=await takeOpening('tasks')??await client.getTasks();
-  if(typeof onCore==='function')onCore(taskRows(rows,[],{}));
-  const [relation,placement]=await Promise.all([links,schedules]);
-  const result=taskRows(rows,relation||[],placement||{});
-  Object.defineProperty(result,'readCompleteness',{value:{links:relation!==null,schedules:placement!==null}});
-  return result;
+  // Cold start only: publish a verified open-task preview before years of completed
+  // history finish paging. Never treat it as a full read or a mutation receipt.
+  let fullSettled=false;
+  const openingOwner=owner;
+  const sameOwner=()=>Boolean(openingOwner&&owner===openingOwner&&client.session()?.user?.id===openingOwner);
+  if(typeof onOpen==='function'&&sameOwner()){
+   void client.listOpenTasks().then(rows=>{
+    if(!fullSettled&&sameOwner())onOpen(taskRows(rows.filter(t=>!t.done),[],{}));
+   }).catch(()=>{});
+  }
+  try{
+   const rows=await takeOpening('tasks')??await client.getTasks();
+   fullSettled=true;
+   if(typeof onCore==='function')onCore(taskRows(rows,[],{}));
+   const [relation,placement]=await Promise.all([links,schedules]);
+   const result=taskRows(rows,relation||[],placement||{});
+   Object.defineProperty(result,'readCompleteness',{value:{links:relation!==null,schedules:placement!==null}});
+   return result;
+  }finally{fullSettled=true}
  }
  function taskRows(rows,links,schedules){
   const star=readStars(owner);
