@@ -113,15 +113,26 @@ export function createPlannerBridge(){
  // A return to the active task list needs fresh open records and their
  // metadata, not a scan of years of completed history. This read never
  // verifies mutations or changes the full-history cap state.
- async function openTasks(){
+ async function openTasks(onOpen){
   const account=tokenScope();
-  if(!account)throw new Error('账号尚未核实，请重新登录核对。');
-  const [rows,relation,placement]=await Promise.all([
-   client.listOpenTasks(),
+  const verifyOwner=()=>{
+   if(!account||tokenScope()!==account)throw Object.assign(new Error('账号已变化，请重新登录核对。'),{status:401,code:'AUTH_REQUIRED'});
+  };
+  verifyOwner();
+  // Only pending main records are shown early. Ancillary data is independent:
+  // a slow calendar schedule or goal relation must not hide verified titles.
+  let metadataReady=false;
+  const metadata=Promise.all([
    client.listTaskContextLinks().then(x=>Array.isArray(x)?x:null).catch(()=>null),
    client.listSchedules().then(x=>Array.isArray(x?.schedules)&&!x.hasMore&&!x.partial?x:null).catch(()=>null)
-  ]);
-  if(tokenScope()!==account)throw new Error('账号已变化，请重新登录核对。');
+  ]).then(values=>{metadataReady=true;return values;});
+  const pending=client.listOpenTasks().then(rows=>{
+   verifyOwner();
+   if(!metadataReady&&typeof onOpen==='function')onOpen(taskRows(rows.filter(t=>!t.done),[],{}));
+   return rows;
+  });
+  const [rows,[relation,placement]]=await Promise.all([pending,metadata]);
+  verifyOwner();
   const result=taskRows(rows.filter(t=>!t.done),relation||[],placement||{});
   Object.defineProperties(result,{readCompleteness:{value:{links:relation!==null,schedules:placement!==null}},historyPartial:{value:true},historyDeferred:{value:true}});
   return result;
