@@ -1,6 +1,6 @@
-const CACHE_NAME = "personal-os-shell-planner-20261229-metadata-preview-90b05c64f7cd";
+const CACHE_NAME = "personal-os-shell-planner-20261229-bridge-closure-c05476e2aaf9";
 // Keep exactly the previously published shell for still-open old clients.
-const PREVIOUS_CACHE_NAME = "personal-os-shell-planner-20261229-warm-resume-0f9e6e078a2a";
+const PREVIOUS_CACHE_NAME = "personal-os-shell-planner-20261229-metadata-preview-90b05c64f7cd";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -14,7 +14,14 @@ const APP_SHELL = [
   "./src/goals.js",
   "./src/calendar-view.js",
   "./planner/cloud-bridge.mjs",
-  "./planner/cloud-bridge-44396ef0661bb053.mjs",
+  "./planner/cloud-bridge-fe3ce9e181190945.mjs",
+  "./planner/bridge-assets/cfe776d55e082786/core.js",
+  "./planner/bridge-assets/cfe776d55e082786/cloud-client.js",
+  "./planner/bridge-assets/cfe776d55e082786/calendar-view.js",
+  "./planner/bridge-assets/cfe776d55e082786/goals.js",
+  "./planner/bridge-assets/cfe776d55e082786/task-editor-core.mjs",
+  "./planner/bridge-assets/cfe776d55e082786/follow-up-core.mjs",
+  "./planner/bridge-assets/cfe776d55e082786/goal-periods.mjs",
   "./planner/icon-192-2d-v1.png",
   "./planner/icon-512-2d-v1.png",
   "./planner/apple-touch-2d-v1.png",
@@ -29,8 +36,8 @@ const APP_SHELL = [
   "./planner/planner-assets/static/chunks/281ac232-0db0651e9ef2464f.js",
   "./planner/planner-assets/static/chunks/980-e8e78c716de03dfc.js",
   "./planner/planner-assets/static/chunks/main-app-63bff6c81ff53637.js",
-  "./planner/planner-assets/static/chunks/app/layout-8ddae1f84d1e1690.js",
-  "./planner/planner-assets/static/chunks/app/page-25cc2a33218b9903.js",
+  "./planner/planner-assets/static/chunks/app/layout-0ef0588c75fcb92b.js",
+  "./planner/planner-assets/static/chunks/app/page-c0120f9005c03fb5.js",
   "./planner/planner-assets/static/chunks/polyfills-42372ed130431b0a.js",
 ];
 
@@ -78,7 +85,8 @@ self.addEventListener("fetch", (event) => {
 
   // Fingerprinted Next assets and exact bridge URL are immutable; stable bridge/config stay network-first.
   const fingerprintedBridge = /^\/personal-todo-list\/planner\/cloud-bridge-[a-f0-9]{16}\.mjs$/.test(url.pathname);
-  if (fingerprintedBridge || (url.pathname.includes("/planner/planner-assets/static/") &&
+  const fingerprintedBridgeDependency = /^\/personal-todo-list\/planner\/bridge-assets\/[a-f0-9]{16}\/(?:core\.js|cloud-client\.js|calendar-view\.js|goals\.js|task-editor-core\.mjs|follow-up-core\.mjs|goal-periods\.mjs)$/.test(url.pathname);
+  if (fingerprintedBridge || fingerprintedBridgeDependency || (url.pathname.includes("/planner/planner-assets/static/") &&
       /-[a-f0-9]{12,}\.(?:js|css)$/i.test(url.pathname))) {
     event.respondWith(caches.open(CACHE_NAME).then(async (cache) => {
       const hit = await cache.match(request);

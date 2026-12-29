@@ -65,3 +65,14 @@ test('installed planner paint does not wait for a delayed refresh; callbacks, cr
  released();
  await refresh;
 });
+
+test('only the content-addressed static bridge dependency is cache-first',async()=>{
+ const sw=readFileSync(new URL('../sw.js',import.meta.url),'utf8');const saved=new Map();let handle,hits=0;
+ const scope='https://fixture.test/personal-todo-list/';
+ const cache={match:async r=>saved.get(r.url),put:async(r,v)=>saved.set(r.url,v)};
+ runInNewContext(sw,{URL,self:{location:{origin:'https://fixture.test'},registration:{scope},addEventListener:(e,fn)=>{if(e==='fetch')handle=fn}},caches:{open:async()=>cache,keys:async()=>[]},fetch:async()=>new Response(String(++hits))});
+ const get=path=>new Promise(resolve=>handle({request:{method:'GET',url:new URL(path,scope).href,mode:'cors'},respondWith:resolve,waitUntil:()=>{}}));
+ const path='planner/bridge-assets/0123456789abcdef/cloud-client.js';
+ assert.equal(await (await get(path)).text(),'1');assert.equal(await (await get(path)).text(),'1');
+ assert.equal(await (await get('src/cloud-client.js')).text(),'2');assert.equal(await (await get('src/cloud-client.js')).text(),'3');
+});

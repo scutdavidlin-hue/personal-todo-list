@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "bridge": "cloud-bridge-fe3ce9e181190945.mjs",
+  "bridgeSha256": "fe3ce9e18119094588da87dfa1ac0693c0a7f521b92f5a4daf8bad8028f815fc",
+  "depsRoot": "bridge-assets/cfe776d55e082786",
+  "files": {
+    "core.js": "7c2617957a32a8572c33790b14e3b7d43cdfba40917da2244c3d17970b017291",
+    "cloud-client.js": "c25521ae2e2261700dbce6b398d081049db1c30e5a30dcdaa452840c0fa3f4bd",
+    "calendar-view.js": "03d8f893d5b85930eda1d3a01c4e22a5e25c3735d93967c278df7bc185deb29d",
+    "goals.js": "8fdec0e7a6610ff9ed6d21852ca4d333b57af77f98c805f6b5a07e5e46213a41",
+    "task-editor-core.mjs": "f2f5cb66bb2abc2bfc155f24d1d3c2347528fcf1f5b523db7ab9ca8ff239f2c5",
+    "follow-up-core.mjs": "4346ab454d0dfe39fdcc6f4678fc5b825b1e46dcd7df2de177461be5e811f685",
+    "goal-periods.mjs": "a6386dcf40623dd7a40a17ce931cbde67650975dfe2de62f9c5956534d76d516"
+  }
+}
