@@ -1,11 +1,11 @@
 {
   "format": 1,
-  "bridge": "cloud-bridge-7f20cffd6a8ed292.mjs",
-  "bridgeSha256": "7f20cffd6a8ed2924d74e498608615b0280043dc156682342629100d6cf3dc35",
-  "depsRoot": "bridge-assets/cfe776d55e082786",
+  "bridge": "cloud-bridge-064cee664fbceb67.mjs",
+  "bridgeSha256": "064cee664fbceb67c7d6d87ea8c6e94bd307972c5d9eb1492b7f739910e5c5f4",
+  "depsRoot": "bridge-assets/e21d26bcd1533d58",
   "files": {
     "core.js": "7c2617957a32a8572c33790b14e3b7d43cdfba40917da2244c3d17970b017291",
-    "cloud-client.js": "c25521ae2e2261700dbce6b398d081049db1c30e5a30dcdaa452840c0fa3f4bd",
+    "cloud-client.js": "1944ecd419e7db10874376876f750bae804f13a20bc66f1b4682c77aa83b5398",
     "calendar-view.js": "03d8f893d5b85930eda1d3a01c4e22a5e25c3735d93967c278df7bc185deb29d",
     "goals.js": "8fdec0e7a6610ff9ed6d21852ca4d333b57af77f98c805f6b5a07e5e46213a41",
     "task-editor-core.mjs": "f2f5cb66bb2abc2bfc155f24d1d3c2347528fcf1f5b523db7ab9ca8ff239f2c5",

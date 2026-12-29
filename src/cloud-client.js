@@ -148,25 +148,48 @@ export class TaskCloudClient {
   async refreshSession() {
     const current = this.session();
     if (!current?.refresh_token) return null;
-    try {
-      const refreshed = await this.rawRequest(`${this.url}/auth/v1/token?grant_type=refresh_token`, {
-        method: "POST",
-        headers: { apikey: this.anonKey, "Content-Type": "application/json" },
-        body: JSON.stringify({ refresh_token: current.refresh_token }),
-      });
-      const session = {
-        access_token: refreshed.access_token,
-        refresh_token: refreshed.refresh_token || current.refresh_token,
-        expires_at: Math.floor(Date.now() / 1000) + Number(refreshed.expires_in || 3600),
-        token_type: refreshed.token_type || "bearer",
-        user: refreshed.user || current.user,
-      };
-      this.saveSession(session);
-      return session;
-    } catch (error) {
-      if (error.status === 400 || error.status === 401) this.saveSession(null);
-      throw error;
-    }
+    // A group of parallel reads must share one refresh of the same session.
+    // Never let a delayed refresh replace or clear a newer login in storage.
+    const sameSession = (a, b) => Boolean(a && b &&
+      a.access_token === b.access_token && a.refresh_token === b.refresh_token &&
+      (a.user?.id || '') === (b.user?.id || ''));
+    const changed = () => new CloudError("账号已变化，请重新登录核对。", { status: 401, code: "AUTH_REQUIRED" });
+    const newerSession = () => {
+      const now = this.session();
+      if (current.user?.id && now?.user?.id === current.user.id &&
+          now.access_token && Number(now.expires_at) > Date.now() / 1000 + 60) return now;
+      throw changed();
+    };
+    const running = this.refreshInFlight;
+    if (running && sameSession(current, running.session)) return running.promise;
+    const request = { session: current, promise: null };
+    request.promise = (async () => {
+      try {
+        const refreshed = await this.rawRequest(`${this.url}/auth/v1/token?grant_type=refresh_token`, {
+          method: "POST",
+          headers: { apikey: this.anonKey, "Content-Type": "application/json" },
+          body: JSON.stringify({ refresh_token: current.refresh_token }),
+        });
+        if (!sameSession(this.session(), current)) return newerSession();
+        if (current.user?.id && refreshed.user?.id && refreshed.user.id !== current.user.id) throw changed();
+        const session = {
+          access_token: refreshed.access_token,
+          refresh_token: refreshed.refresh_token || current.refresh_token,
+          expires_at: Math.floor(Date.now() / 1000) + Number(refreshed.expires_in || 3600),
+          token_type: refreshed.token_type || "bearer",
+          user: refreshed.user || current.user,
+        };
+        this.saveSession(session);
+        return session;
+      } catch (error) {
+        if (!sameSession(this.session(), current)) return newerSession();
+        if (error.status === 400 || error.status === 401) this.saveSession(null);
+        throw error;
+      }
+    })();
+    this.refreshInFlight = request;
+    try { return await request.promise; }
+    finally { if (this.refreshInFlight === request) this.refreshInFlight = null; }
   }
 
   async accessToken() {
