@@ -56,10 +56,9 @@ test('returning account overlaps read-only calls with verification and consumes 
  b=reset({...recent,expires_at:Date.now()/1000+70});b.prime(...dates);
  await new Promise(r=>setImmediate(r));assert.equal(requests.length,0);
  b=reset(null);b.prime(...dates);assert.equal(await b.session(),false);assert.equal(requests.length,0);
- b=reset(recent,'different-owner');b.prime(...dates);const switched=b.session();release();assert.equal(await switched,true);
- await b.tasks();await b.calendar(...dates);
- assert.equal(hits('google-tasks'),3);
- assert.equal(requests.filter(([,action])=>action==='search_calendar_events').length,2);
+ b=reset(recent,'different-owner');b.prime(...dates);const switched=b.session();release();assert.equal(await switched,false);
+ assert.equal(b.account(),'');assert.equal(hits('google-tasks'),2);
+ assert.equal(requests.filter(([,action])=>action==='search_calendar_events').length,1);
  b=reset(recent);failRead=true;b.prime(...dates);const fallback=b.session();release();assert.equal(await fallback,true);
  await b.tasks();assert.equal(hits('google-tasks'),3);
  b=reset(recent,null);b.prime(...dates);const denied=b.session();release();

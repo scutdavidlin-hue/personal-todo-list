@@ -1,6 +1,6 @@
-const CACHE_NAME = "personal-os-shell-planner-20261229-session-refresh-b94adb92f44d";
+const CACHE_NAME = "personal-os-shell-planner-20261229-owner-guard-9dfa63031ef3";
 // Keep exactly the previously published shell for still-open old clients.
-const PREVIOUS_CACHE_NAME = "personal-os-shell-planner-20261229-cold-open-d21786032518";
+const PREVIOUS_CACHE_NAME = "personal-os-shell-planner-20261229-session-refresh-b94adb92f44d";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -14,14 +14,14 @@ const APP_SHELL = [
   "./src/goals.js",
   "./src/calendar-view.js",
   "./planner/cloud-bridge.mjs",
-  "./planner/cloud-bridge-064cee664fbceb67.mjs",
-  "./planner/bridge-assets/e21d26bcd1533d58/core.js",
-  "./planner/bridge-assets/e21d26bcd1533d58/cloud-client.js",
-  "./planner/bridge-assets/e21d26bcd1533d58/calendar-view.js",
-  "./planner/bridge-assets/e21d26bcd1533d58/goals.js",
-  "./planner/bridge-assets/e21d26bcd1533d58/task-editor-core.mjs",
-  "./planner/bridge-assets/e21d26bcd1533d58/follow-up-core.mjs",
-  "./planner/bridge-assets/e21d26bcd1533d58/goal-periods.mjs",
+  "./planner/cloud-bridge-4fa54efa977fe06a.mjs",
+  "./planner/bridge-assets/0a68394ba83481a1/core.js",
+  "./planner/bridge-assets/0a68394ba83481a1/cloud-client.js",
+  "./planner/bridge-assets/0a68394ba83481a1/calendar-view.js",
+  "./planner/bridge-assets/0a68394ba83481a1/goals.js",
+  "./planner/bridge-assets/0a68394ba83481a1/task-editor-core.mjs",
+  "./planner/bridge-assets/0a68394ba83481a1/follow-up-core.mjs",
+  "./planner/bridge-assets/0a68394ba83481a1/goal-periods.mjs",
   "./planner/icon-192-2d-v1.png",
   "./planner/icon-512-2d-v1.png",
   "./planner/apple-touch-2d-v1.png",
@@ -37,8 +37,8 @@ const APP_SHELL = [
   "./planner/planner-assets/static/chunks/980-e8e78c716de03dfc.js",
   "./planner/planner-assets/static/chunks/main-app-63bff6c81ff53637.js",
   "./planner/planner-assets/static/chunks/polyfills-42372ed130431b0a.js",
-  "./planner/planner-assets/static/chunks/app/layout-73695c60055b8425.js",
-  "./planner/planner-assets/static/chunks/app/page-2ab73735d1f8c5d9.js",
+  "./planner/planner-assets/static/chunks/app/layout-7a01509b3d72c1ff.js",
+  "./planner/planner-assets/static/chunks/app/page-3d22ecedf20eed09.js",
 ];
 
 self.addEventListener("install", (event) => {
