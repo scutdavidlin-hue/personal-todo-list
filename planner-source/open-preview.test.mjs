@@ -57,6 +57,6 @@ test('UI labels partial history, suppresses false empty state and avoids restart
  const text=readFileSync(new URL('./app/page.tsx',import.meta.url),'utf8');
  assert.match(text,/!operation\.current&&!reading\.current/);
  assert.match(text,/待办已载入，正在读取历史与排程/);
- assert.match(text,/openPreviewOnly\?'对应记录尚未读全'/);
+ assert.match(text,/openPreviewOnly\?\(showingCompleted&&historyWindow\?'本页未读到完成记录，仍可继续分页':'对应记录尚未读全'/);
  assert.match(text,/setOpenPreviewOnly\(Boolean\(rows.historyPartial\)\);hasTasks.current=true;setTaskState\(taskReadState\(rows\)\)/);
 });

@@ -28,6 +28,10 @@ test('shell precaches its exported assets and serves cached fingerprinted JS wit
  assert.equal(await (await load(asset)).text(),'1');
  assert.equal(await (await load(asset)).text(),'1');
  assert.equal(hits,1);
+ const bridge='/personal-todo-list/planner/cloud-bridge-0123456789abcdef.mjs';
+ assert.equal(await (await load(bridge)).text(),'2');
+ assert.equal(await (await load(bridge)).text(),'2');
+ assert.equal(hits,2);
  for(const path of ['/personal-todo-list/planner/cloud-bridge.mjs','/personal-todo-list/runtime-config.js']){
   assert.notEqual(await (await load(path)).text(),await (await load(path)).text());
  }

@@ -1,6 +1,6 @@
-const CACHE_NAME = "personal-os-shell-planner-20261229-history-cap-49e6d03c2a64";
+const CACHE_NAME = "personal-os-shell-planner-20261229-versioned-bridge-59c935b5525f";
 // Keep exactly the previously published shell for still-open old clients.
-const PREVIOUS_CACHE_NAME = "personal-os-shell-planner-20261228-goal-archive-65e5a8a717e0";
+const PREVIOUS_CACHE_NAME = "personal-os-shell-planner-20261229-history-window-f160a1dbc28e";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -14,6 +14,7 @@ const APP_SHELL = [
   "./src/goals.js",
   "./src/calendar-view.js",
   "./planner/cloud-bridge.mjs",
+  "./planner/cloud-bridge-1d2dd5fb4d9fb945.mjs",
   "./planner/icon-192-2d-v1.png",
   "./planner/icon-512-2d-v1.png",
   "./planner/apple-touch-2d-v1.png",
@@ -25,12 +26,12 @@ const APP_SHELL = [
   "./planner/goal-periods.mjs",
   "./planner/planner-assets/static/chunks/281ac232-0db0651e9ef2464f.js",
   "./planner/planner-assets/static/chunks/980-e8e78c716de03dfc.js",
-  "./planner/planner-assets/static/chunks/app/layout-d994afd13a521cfb.js",
-  "./planner/planner-assets/static/chunks/app/page-247e6e72403db78e.js",
+  "./planner/planner-assets/static/chunks/app/layout-7768334633ebaba0.js",
+  "./planner/planner-assets/static/chunks/app/page-a3ac1eff732817d9.js",
   "./planner/planner-assets/static/chunks/main-app-63bff6c81ff53637.js",
   "./planner/planner-assets/static/chunks/polyfills-42372ed130431b0a.js",
   "./planner/planner-assets/static/chunks/webpack-e61aaec43391640f.js",
-  "./planner/planner-assets/static/css/e9a232d2a78c2eb3.css",
+  "./planner/planner-assets/static/css/00098e0a869495ea.css",
 ];
 
 self.addEventListener("install", (event) => {
@@ -75,14 +76,15 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Fingerprinted Next assets are immutable; mutable bridge/config remain network-first.
-  if (url.pathname.includes("/planner/planner-assets/static/") &&
-      /-[a-f0-9]{12,}\.(?:js|css)$/i.test(url.pathname)) {
+  // Fingerprinted Next assets and exact bridge URL are immutable; stable bridge/config stay network-first.
+  const fingerprintedBridge = /^\/personal-todo-list\/planner\/cloud-bridge-[a-f0-9]{16}\.mjs$/.test(url.pathname);
+  if (fingerprintedBridge || (url.pathname.includes("/planner/planner-assets/static/") &&
+      /-[a-f0-9]{12,}\.(?:js|css)$/i.test(url.pathname))) {
     event.respondWith(caches.open(CACHE_NAME).then(async (cache) => {
       const hit = await cache.match(request);
       if (hit) return hit;
       // Only immutable same-origin fingerprinted assets may be read from the
-      // last known shell; never reuse old navigation, bridge, OAuth or data.
+      // last known shell; never reuse old navigation, mutable bridge, OAuth or data.
       try {
         if ((await caches.keys()).includes(PREVIOUS_CACHE_NAME)) {
           const prior = await caches.open(PREVIOUS_CACHE_NAME);
