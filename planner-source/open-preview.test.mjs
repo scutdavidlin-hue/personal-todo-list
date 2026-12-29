@@ -51,7 +51,7 @@ test('failed full read or account change suppresses late partial data',async()=>
  const failed=f.b.tasks(undefined,()=>count++);f.full.resolve(false);await assert.rejects(failed);f.open.resolve();await turn();
  assert.equal(count,0);
  f=setup();await f.b.session();const pending=f.b.tasks(undefined,()=>count++);await turn();
- f.data.delete(key);f.open.resolve();await turn();assert.equal(count,0);f.full.resolve();await pending;
+ f.data.delete(key);f.open.resolve();await turn();assert.equal(count,0);f.full.resolve();await assert.rejects(pending,e=>e.code==='AUTH_REQUIRED');
 });
 test('UI labels partial history, suppresses false empty state and avoids restarting an active read',()=>{
  const text=readFileSync(new URL('./app/page.tsx',import.meta.url),'utf8');

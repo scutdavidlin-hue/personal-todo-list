@@ -25,9 +25,8 @@ test('cold open and full read overlap verification but callback waits for verifi
  f.primed.resolve();await tick();f.verify.resolve();assert.equal(await verification,true);
  const preview=def();const result=f.bridge.tasks(undefined,preview.resolve,true);assert.equal((await preview.promise)[0].id,'primed-A');f.history.resolve();assert.equal((await result)[0].id,'full-A');assert.equal(f.requests.filter(x=>x==='open').length,1);
 });
-test('ownership mismatch discards speculative open and full results; fresh requests only',async()=>{
- const f=make({current:'owner-B'});f.bridge.prime('2026-12-01','2026-12-31');const verification=f.bridge.session();await tick();f.primed.resolve();f.history.resolve();f.verify.resolve();assert.equal(await verification,true);
- const previews=[];const result=await f.bridge.tasks(undefined,rows=>previews.push(...rows),true);assert.equal(result[0].id,'full-owner-B');assert.ok(previews.every(r=>r.id==='fresh-owner-B'));assert.equal(f.requests.filter(x=>x==='open').length,2);
+test('ownership mismatch fails closed without displaying speculative data',async()=>{
+ const f=make({current:'owner-B'});f.bridge.prime('2026-12-01','2026-12-31');const verification=f.bridge.session();await tick();f.primed.resolve();f.history.resolve();f.verify.resolve();assert.equal(await verification,false);assert.equal(f.bridge.account(),'');assert.equal(f.requests.filter(x=>x==='open').length,1);
 });
 test('failed speculation retries only the normal open read; new read cannot reuse its preview',async()=>{
  const f=make({failed:true});f.bridge.prime('2026-12-01','2026-12-31');const verification=f.bridge.session();await tick();f.primed.resolve();f.verify.resolve();await verification;const preview=def();const first=f.bridge.tasks(undefined,preview.resolve,true);assert.equal((await preview.promise)[0].id,'fresh-owner-A');f.history.resolve();await first;assert.equal(f.requests.filter(x=>x==='open').length,2);

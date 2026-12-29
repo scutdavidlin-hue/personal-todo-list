@@ -453,7 +453,7 @@ export default function Page(){
    showVerifiedCreate(row.draft,result.confirmedCreate,result.linked);
    changeOrdinary(confirmCreate(ordinaryRef.current,key));
    return '新任务已保存';
-  },false,error=>{changeOrdinary(updateCreate(ordinaryRef.current,key,failedCreate(row,error)));setToast('这条任务待核对，可继续新增其他任务')});
+  },false,error=>{changeOrdinary(updateCreate(ordinaryRef.current,key,failedCreate(row,error)));setToast('这条任务待核对，可继续新增其他任务')},'task',true);
  }
  useEffect(()=>{
   if(status!=='ready'||busy||operation.current)return;

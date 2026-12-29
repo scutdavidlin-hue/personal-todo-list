@@ -201,11 +201,25 @@ export class TaskCloudClient {
     return current.access_token;
   }
 
-  async authenticatedRequest(path, init = {}, { retry = true } = {}) {
+  async authenticatedRequest(path, init = {}, { retry = true, initialSession = null } = {}) {
+    const original = initialSession || this.session();
+    const changed = () => new CloudError("账号已变化，请重新登录核对。", { status: 401, code: "AUTH_REQUIRED" });
+    const sameOwner = () => {
+      const now = this.session();
+      if (!original || !now) return false;
+      if (this.expectedOwner && now.user?.id !== this.expectedOwner) return false;
+      if (original.user?.id) return now.user?.id === original.user.id;
+      // During the initial login discovery only the exact credential is known.
+      // A different token may already belong to another login.
+      return now.access_token === original.access_token && now.refresh_token === original.refresh_token;
+    };
+    if (!original?.access_token) throw new CloudError("请先使用 Google 登录", { status: 401, code: "AUTH_REQUIRED" });
+    if (!sameOwner()) throw changed();
     const token = await this.accessToken();
     if (!token) throw new CloudError("请先使用 Google 登录", { status: 401, code: "AUTH_REQUIRED" });
+    if (!sameOwner()) throw changed();
     try {
-      return await this.rawRequest(`${this.url}${path}`, {
+      const result = await this.rawRequest(`${this.url}${path}`, {
         ...init,
         headers: {
           apikey: this.anonKey,
@@ -214,21 +228,33 @@ export class TaskCloudClient {
           ...(init.headers || {}),
         },
       });
+      if (!sameOwner()) throw changed();
+      return result;
     } catch (error) {
-      if (retry && error.status === 401 && error.code !== "GOOGLE_REAUTH_REQUIRED") {
-        await this.refreshSession();
-        return this.authenticatedRequest(path, init, { retry: false });
+      if (!sameOwner()) throw changed();
+      if (retry && error.status === 401 && error.code !== "GOOGLE_REAUTH_REQUIRED" && error.code !== "AUTH_REQUIRED") {
+        // A concurrent same-owner refresh may already have rotated this token.
+        // Never refresh or replay a request under a different login.
+        if (this.session()?.access_token === token) await this.refreshSession();
+        if (!sameOwner()) throw changed();
+        return this.authenticatedRequest(path, init, { retry: false, initialSession: original });
       }
       throw error;
     }
   }
 
   async getUser() {
+    const before = this.session();
     const token = await this.accessToken();
     if (!token) return null;
+    const original = this.session();
+    if (!original || original.access_token !== token ||
+        (before?.user?.id && original.user?.id !== before.user.id)) return null;
     try {
-      const user = await this.authenticatedRequest("/auth/v1/user", { method: "GET" });
-      this.saveSession({ ...this.session(), user });
+      const user = await this.authenticatedRequest("/auth/v1/user", { method: "GET" }, { initialSession: original });
+      const now = this.session();
+      if (!now || !user?.id || (now.user?.id ? now.user.id !== user.id : now.access_token !== original.access_token)) return null;
+      this.saveSession({ ...now, user });
       return user;
     } catch (error) {
       if (error.status === 401) return null;

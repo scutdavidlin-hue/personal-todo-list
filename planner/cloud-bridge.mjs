@@ -39,7 +39,7 @@ export function createPlannerBridge(){
   const read=new TaskCloudClient(window.TASK_SYNC_CONFIG);
   read.accessToken=async()=>saved.access_token;
   const request=read.authenticatedRequest.bind(read);
-  read.authenticatedRequest=(path,init)=>request(path,init,{retry:false});
+  read.authenticatedRequest=(path,init)=>request(path,init,{retry:false,initialSession:saved});
   opening={user:saved.user.id,token:saved.access_token,range:from+'/'+to,
    open:read.listOpenTasks().catch(()=>null), tasks:read.getTasks().catch(error=>isCap(error)?{capError:error}:null), calendar:readCalendar(read,from,to).catch(()=>null)};
  }
@@ -56,10 +56,11 @@ export function createPlannerBridge(){
  }
  const login=()=>{sessionStorage.setItem(KEY,'1');client.requestGoogleLogin(location.origin+ROOT+'index.html');};
  async function session(){
-  if(!client.session()?.access_token)return false;
+  owner='';client.expectedOwner=null;
+  if(!client.session()?.access_token){opening=null;return false;}
   try {
    const u=await client.getUser();
-   owner=u?.id||'';
+   owner=u?.id||'';client.expectedOwner=owner||null;
    if(!owner)opening=null;
    return !!owner;
   } catch(error) {
