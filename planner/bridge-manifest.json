@@ -1,7 +1,7 @@
 {
   "format": 1,
-  "bridge": "cloud-bridge-fe3ce9e181190945.mjs",
-  "bridgeSha256": "fe3ce9e18119094588da87dfa1ac0693c0a7f521b92f5a4daf8bad8028f815fc",
+  "bridge": "cloud-bridge-7f20cffd6a8ed292.mjs",
+  "bridgeSha256": "7f20cffd6a8ed2924d74e498608615b0280043dc156682342629100d6cf3dc35",
   "depsRoot": "bridge-assets/cfe776d55e082786",
   "files": {
     "core.js": "7c2617957a32a8572c33790b14e3b7d43cdfba40917da2244c3d17970b017291",

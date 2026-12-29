@@ -41,15 +41,15 @@ export function createPlannerBridge(){
   const request=read.authenticatedRequest.bind(read);
   read.authenticatedRequest=(path,init)=>request(path,init,{retry:false});
   opening={user:saved.user.id,token:saved.access_token,range:from+'/'+to,
-   tasks:read.getTasks().catch(error=>isCap(error)?{capError:error}:null), calendar:readCalendar(read,from,to).catch(()=>null)};
+   open:read.listOpenTasks().catch(()=>null), tasks:read.getTasks().catch(error=>isCap(error)?{capError:error}:null), calendar:readCalendar(read,from,to).catch(()=>null)};
  }
  async function takeOpening(key,range){
   const first=opening;
   if(!first)return null;
   const pending=first[key];
   first[key]=null;
-  if(!first.tasks&&!first.calendar)opening=null;
-  const matches=()=>owner&&first.user===owner&&client.session()?.access_token===first.token;
+  if(!first.tasks&&!first.calendar&&!first.open)opening=null;
+  const matches=()=>owner&&first.user===owner&&client.session()?.user?.id===owner&&client.session()?.access_token===first.token;
   if(!pending||!matches()||(range&&first.range!==range))return null;
   const result=await pending;
   return matches()?result:null;
@@ -77,8 +77,11 @@ export function createPlannerBridge(){
   let fullSettled=false;
   const openingOwner=owner;
   const sameOwner=()=>Boolean(openingOwner&&owner===openingOwner&&client.session()?.user?.id===openingOwner);
+  // Consume the one-shot prefetch on the first full read even when this caller
+  // does not request a preview; do not retain stale data for a later refresh.
+  const prefetchedOpen=takeOpening('open');
   const preview=(typeof onOpen==='function'||(allowPartial&&capped()))&&sameOwner()
-   ?client.listOpenTasks().then(rows=>{
+   ?(async()=>await prefetchedOpen??await client.listOpenTasks())().then(rows=>{
       if(!fullSettled&&sameOwner()&&typeof onOpen==='function')onOpen(taskRows(rows.filter(t=>!t.done),[],{}));
       return rows;
     }):null;
@@ -95,7 +98,7 @@ export function createPlannerBridge(){
    }catch(error){
     if(!allowPartial||!isCap(error)||!sameOwner())throw error;
     if(!capped())historyCap={owner:openingOwner,until:Date.now()+300000};
-    rows=await (preview??client.listOpenTasks());
+    rows=await (preview??(async()=>await prefetchedOpen??await client.listOpenTasks())());
     partial=true;
    }
    if(allowPartial&&!sameOwner())throw new Error('账号已变化，请重新登录核对。');
