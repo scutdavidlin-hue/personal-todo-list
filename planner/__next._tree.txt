@@ -1,2 +1,2 @@
 :HL["/personal-todo-list/planner/planner-assets/static/css/00098e0a869495ea.css","style"]
-0:{"tree":{"name":"","param":null,"prefetchHints":4176,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":4256,"slots":null}}},"staleTime":300,"buildId":"ym7gih3hf8oK0zKhHG4XL"}
+0:{"tree":{"name":"","param":null,"prefetchHints":4176,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":4256,"slots":null}}},"staleTime":300,"buildId":"yVM_zzgM1QMF5gx9PPkWe"}
