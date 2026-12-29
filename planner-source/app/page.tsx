@@ -55,9 +55,9 @@ function byDay<T>(items:T[],days:(item:T)=>string[]){
  return m;
 }
 type CompletionReceipt={id:string,done:boolean,date:string};
-type TaskRows=Task[] & {readCompleteness?:{links:boolean,schedules:boolean}};
-const taskReadState=(rows:TaskRows)=>rows.readCompleteness?.schedules&&rows.readCompleteness?.links?'任务已同步':'任务已读取，排程或目标关联未读全';
-type Bridge={prime?(from:string,to:string):void;session():Promise<boolean>;account():string;login():void;tasks(onCore?:(rows:Task[])=>void,onOpen?:(rows:Task[])=>void):Promise<TaskRows>;rememberCompletion(check:CompletionReceipt):void;pendingCompletion():CompletionReceipt|null;forgetCompletion():void;rememberLink(check:{id:string,goalId:string}):void;pendingLink():{id:string,goalId:string}|null;forgetLink():void;retryGoalLink(id:string,goalId:string):Promise<void>;calendar(from:string,to:string):Promise<{items:Entry[],partial:boolean}>;saveTask(t:Task):Promise<{linked:boolean,confirmedEdit?:Partial<Task>,confirmedCreate?:string}>;goals():Promise<Goal[]>;saveGoal(g:Goal,body?:string):Promise<Goal>;changeGoalArchive(id:string,archived:boolean):Promise<Goal>;complete(id:string,on:boolean):Promise<unknown>;star(id:string,on:boolean):void};
+type TaskRows=Task[] & {historyPartial?:boolean;readCompleteness?:{links:boolean,schedules:boolean}};
+const taskReadState=(rows:TaskRows)=>rows.historyPartial?'历史未读全，已刷新待办':rows.readCompleteness?.schedules&&rows.readCompleteness?.links?'任务已同步':'任务已读取，排程或目标关联未读全';
+type Bridge={prime?(from:string,to:string):void;session():Promise<boolean>;account():string;login():void;tasks(onCore?:(rows:Task[])=>void,onOpen?:(rows:Task[])=>void,allowPartial?:boolean):Promise<TaskRows>;rememberCompletion(check:CompletionReceipt):void;pendingCompletion():CompletionReceipt|null;forgetCompletion():void;rememberLink(check:{id:string,goalId:string}):void;pendingLink():{id:string,goalId:string}|null;forgetLink():void;retryGoalLink(id:string,goalId:string):Promise<void>;calendar(from:string,to:string):Promise<{items:Entry[],partial:boolean}>;saveTask(t:Task):Promise<{linked:boolean,confirmedEdit?:Partial<Task>,confirmedCreate?:string}>;goals():Promise<Goal[]>;saveGoal(g:Goal,body?:string):Promise<Goal>;changeGoalArchive(id:string,archived:boolean):Promise<Goal>;complete(id:string,on:boolean):Promise<unknown>;star(id:string,on:boolean):void};
 const ROOT='/personal-todo-list/planner/';
 const shanghaiDay=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'});
 const todayISO=()=>shanghaiDay.format(new Date());
@@ -159,8 +159,8 @@ export default function Page(){
   void c.tasks(hasTasks.current?undefined:rows=>{
    if(valid&&ticket.current===epoch){setTasks(rows);setOpenPreviewOnly(false);hasTasks.current=true;setTaskState('任务已载入，正在同步排程…')}
   },hasTasks.current?undefined:rows=>{
-   if(valid&&ticket.current===epoch){setTasks(rows);setOpenPreviewOnly(true);hasTasks.current=true;setTaskState('待办已载入，正在读取历史与排程…')}
-  }).then(rows=>{if(valid&&ticket.current===epoch){setTasks(rows);setOpenPreviewOnly(false);hasTasks.current=true;setTaskState(taskReadState(rows))}}).catch(e=>{
+   if(valid&&ticket.current===epoch&&!hasTasks.current){setTasks(rows);setOpenPreviewOnly(true);hasTasks.current=true;setTaskState('待办已载入，正在读取历史与排程…')}
+  },true).then(rows=>{if(valid&&ticket.current===epoch){setTasks(rows);setOpenPreviewOnly(Boolean(rows.historyPartial));hasTasks.current=true;setTaskState(taskReadState(rows))}}).catch(e=>{
    if(!valid||ticket.current!==epoch)return;
    setTaskState((hasTasks.current?'显示上次同步结果，':'')+'任务未能读取：'+errText(e));
    if(authError(e)){setTasks([]);setOpenPreviewOnly(false);hasTasks.current=false;setFault(errText(e));setStatus('login')}
@@ -368,11 +368,12 @@ export default function Page(){
  }
  function sendOrdinary(row:OutboxRow<Task>){
   if(operation.current||status!=='ready'||!row.draft.mutationKey)return;
-  const key=row.draft.mutationKey,wasRetry=row.status==='retry';
+  const key=row.draft.mutationKey;
   changeOrdinary(updateCreate(ordinaryRef.current,key,{status:'sending',error:undefined}));
   void operate(async c=>{
-   // Read before retrying an uncertain operation; only the original idempotency key may be replayed.
-   if(wasRetry){const rows=await c.tasks();setTasks(rows);setOpenPreviewOnly(false);hasTasks.current=true;setTaskState(taskReadState(rows))}
+   // The audited create endpoint first reads the exact owner/key/hash reservation
+   // and replays its verified receipt. A history scan cannot establish identity.
+   // Never mint a new key for an uncertain request; keep original draft intact.
    const result=await c.saveTask(row.draft);
    if(!result.confirmedCreate)throw new Error('新任务的保存结果尚未确认。');
    showVerifiedCreate(row.draft,result.confirmedCreate,result.linked);
