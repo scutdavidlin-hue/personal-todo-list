@@ -1,5 +1,6 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
+import {readForecast,writeForecast,forgetForecast,WEATHER_TTL_MS} from './weather-cache.mjs';
 
 type Place={label:string,lat:number,lon:number};
 const presets:Place[]=[
@@ -56,12 +57,22 @@ export default function WeatherCard(){
  useEffect(()=>{
   let selected=presets[0];
   try{const saved=JSON.parse(localStorage.getItem(key)||'null');if(saved&&typeof saved.label==='string'&&saved.label.length>0&&saved.label.length<=160&&coords(saved.lat,saved.lon))selected=saved}catch{}
-  setPlace(selected);
+  setPlace(selected);setWeather(readForecast(selected)?.weather??null);
   return()=>{searchController.current?.abort();locationRequest.current++};
  },[]);
  useEffect(()=>{
   if(!place)return;
   let active=true;
+  const cached=readForecast(place);
+  let expiry:number|undefined;
+  const refresh=()=>{if(!active||document.visibilityState==='hidden')return;forgetForecast(place);setWeather(null);setError(false);retry(n=>n+1)};
+  const scheduleExpiry=(ms:number)=>{expiry=window.setTimeout(refresh,Math.max(1,ms))};
+  const onFocus=()=>{if(!active||document.visibilityState==='hidden')return;if(place.label!=='当前位置'&&!readForecast(place))refresh()};
+  if(cached){
+   setWeather(cached.weather);setError(false);scheduleExpiry(cached.remainingMs);
+   document.addEventListener('visibilitychange',onFocus);
+   return()=>{active=false;window.clearTimeout(expiry);document.removeEventListener('visibilitychange',onFocus)};
+  }
   const controller=new AbortController();
   const timer=window.setTimeout(()=>controller.abort(),4500);
   const fields=new URLSearchParams({latitude:String(place.lat),longitude:String(place.lon),timezone:'auto',current:'temperature_2m,weather_code,apparent_temperature',daily:'temperature_2m_min,temperature_2m_max,weather_code',forecast_days:'4'});
@@ -75,13 +86,17 @@ export default function WeatherCard(){
     return {date:typeof date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(date)?date:'',code:finite(daily?.weather_code?.[i]),low:finite(daily?.temperature_2m_min?.[i]),high:finite(daily?.temperature_2m_max?.[i])};
    });
    const apparent=data?.current?.apparent_temperature;
-   if(active)setWeather({now,code,days,feels:typeof apparent==='number'&&Number.isFinite(apparent)?apparent:null});
+   if(active){
+    const value={now,code,days,feels:typeof apparent==='number'&&Number.isFinite(apparent)?apparent:null};
+    setWeather(value);setError(false);
+    if(writeForecast(place,value)){scheduleExpiry(WEATHER_TTL_MS);document.addEventListener('visibilitychange',onFocus)}
+   }
   }).catch(()=>{if(active)setError(true)}).finally(()=>window.clearTimeout(timer));
-  return()=>{active=false;window.clearTimeout(timer);controller.abort()};
+  return()=>{active=false;window.clearTimeout(timer);window.clearTimeout(expiry);document.removeEventListener('visibilitychange',onFocus);controller.abort()};
  },[place,attempt]);
  function apply(p:Place,manual:boolean){
   locationRequest.current++;setLocating(false);searchController.current?.abort();searchController.current=null;
-  setWeather(null);setError(false);setPlace({...p});setChoose(false);setNotice('');setQuery('');setResults([]);
+  setWeather(manual?readForecast(p)?.weather??null:null);setError(false);setPlace({...p});setChoose(false);setNotice('');setQuery('');setResults([]);
   if(manual)try{localStorage.setItem(key,JSON.stringify(p))}catch{}
  }
  function locate(){
@@ -136,7 +151,7 @@ export default function WeatherCard(){
   <div className="weather-split">
    <div className="weather-current" role="status">
     {weather?<><div className="weather-temperature"><strong>{temp(weather.now)}</strong><WeatherGlyph code={weather.code}/></div><span className="weather-feels">{weather.feels===null?condition(weather.code):'体感 '+temp(weather.feels)}</span></>:<span>{error?'天气暂不可用':'正在获取天气…'}</span>}
-    {error&&<button className="textbtn" type="button" onClick={()=>{setError(false);retry(n=>n+1)}}>重试</button>}
+    {error&&<button className="textbtn" type="button" onClick={()=>{forgetForecast(place);setError(false);retry(n=>n+1)}}>重试</button>}
    </div>
    {weather&&<ul className="weather-forecast" aria-label="未来三天天气（最低温至最高温）">
     {weather.days.map((day,i)=><li key={day.date||i} className="weather-forecast-row">
