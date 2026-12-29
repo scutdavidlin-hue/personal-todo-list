@@ -6,12 +6,12 @@ import {createHash} from 'node:crypto';
 test('opening preloads the public bridge and exactly its static dependencies, ahead of app scripts',()=>{
  const html=readFileSync(new URL('../planner/index.html',import.meta.url),'utf8');
  const filename='cloud-bridge-'+createHash('sha256').update(readFileSync(new URL('../planner/cloud-bridge.mjs',import.meta.url))).digest('hex').slice(0,16)+'.mjs';
- const start='<head><link rel="modulepreload" href="/personal-todo-list/planner/'+filename+'"/>';
+ const start='<head><link fetchpriority="low" rel="modulepreload" href="/personal-todo-list/planner/'+filename+'"/>';
  assert.ok(html.includes(start));
  const deps=['planner/'+filename,'planner/follow-up-core.mjs','planner/goal-periods.mjs',
   'planner/task-editor-core.mjs','src/calendar-view.js','src/cloud-client.js','src/core.js','src/goals.js'];
- const links=deps.map(dep=>'<link rel="modulepreload" href="/personal-todo-list/'+dep+'"/>');
- assert.deepEqual(html.match(/<link rel="modulepreload"[^>]*>/g),links);
+ const links=deps.map(dep=>'<link fetchpriority="low" rel="modulepreload" href="/personal-todo-list/'+dep+'"/>');
+ assert.deepEqual(html.match(/<link fetchpriority="low" rel="modulepreload"[^>]*>/g),links);
  assert.equal((html.match(/rel="modulepreload"/g)||[]).length,deps.length);
  for(const dep of deps) assert.ok(readFileSync(new URL('../'+dep,import.meta.url)).length);
 });
