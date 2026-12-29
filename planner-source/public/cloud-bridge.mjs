@@ -110,6 +110,23 @@ export function createPlannerBridge(){
   }finally{fullSettled=true}
  }
 
+ // A return to the active task list needs fresh open records and their
+ // metadata, not a scan of years of completed history. This read never
+ // verifies mutations or changes the full-history cap state.
+ async function openTasks(){
+  const account=tokenScope();
+  if(!account)throw new Error('账号尚未核实，请重新登录核对。');
+  const [rows,relation,placement]=await Promise.all([
+   client.listOpenTasks(),
+   client.listTaskContextLinks().then(x=>Array.isArray(x)?x:null).catch(()=>null),
+   client.listSchedules().then(x=>Array.isArray(x?.schedules)&&!x.hasMore&&!x.partial?x:null).catch(()=>null)
+  ]);
+  if(tokenScope()!==account)throw new Error('账号已变化，请重新登录核对。');
+  const result=taskRows(rows.filter(t=>!t.done),relation||[],placement||{});
+  Object.defineProperties(result,{readCompleteness:{value:{links:relation!==null,schedules:placement!==null}},historyPartial:{value:true},historyDeferred:{value:true}});
+  return result;
+ }
+
  function taskRows(rows,links,schedules){
   const star=readStars(owner);
   const schedule=new Map((schedules.schedules||[]).map(s=>[s.google_task_id,s]));
@@ -281,5 +298,5 @@ export function createPlannerBridge(){
   const stored=readStars(owner);
   stored[id]=on;localStorage.setItem('personal-os-planner-stars-v1:'+owner,JSON.stringify(stored));
  }
- return {prime,session,account:()=>owner,login,tasks,calendar,saveTask,goals,saveGoal,changeGoalArchive,rememberCompletion,pendingCompletion,forgetCompletion,rememberLink,pendingLink,forgetLink,retryGoalLink,readExactTask,verifyLink,historyPage,complete:(id,on)=>on?client.completeTask(id,true,{fullResponse:true}):client.reopenTask(id,{fullResponse:true}),star};
+ return {prime,session,account:()=>owner,login,tasks,openTasks,calendar,saveTask,goals,saveGoal,changeGoalArchive,rememberCompletion,pendingCompletion,forgetCompletion,rememberLink,pendingLink,forgetLink,retryGoalLink,readExactTask,verifyLink,historyPage,complete:(id,on)=>on?client.completeTask(id,true,{fullResponse:true}):client.reopenTask(id,{fullResponse:true}),star};
 }
