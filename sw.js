@@ -1,6 +1,6 @@
-const CACHE_NAME = "personal-os-shell-planner-20261229-bridge-closure-c05476e2aaf9";
+const CACHE_NAME = "personal-os-shell-planner-20261229-cold-open-d21786032518";
 // Keep exactly the previously published shell for still-open old clients.
-const PREVIOUS_CACHE_NAME = "personal-os-shell-planner-20261229-metadata-preview-90b05c64f7cd";
+const PREVIOUS_CACHE_NAME = "personal-os-shell-planner-20261229-bridge-closure-c05476e2aaf9";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -14,7 +14,7 @@ const APP_SHELL = [
   "./src/goals.js",
   "./src/calendar-view.js",
   "./planner/cloud-bridge.mjs",
-  "./planner/cloud-bridge-fe3ce9e181190945.mjs",
+  "./planner/cloud-bridge-7f20cffd6a8ed292.mjs",
   "./planner/bridge-assets/cfe776d55e082786/core.js",
   "./planner/bridge-assets/cfe776d55e082786/cloud-client.js",
   "./planner/bridge-assets/cfe776d55e082786/calendar-view.js",
@@ -36,9 +36,9 @@ const APP_SHELL = [
   "./planner/planner-assets/static/chunks/281ac232-0db0651e9ef2464f.js",
   "./planner/planner-assets/static/chunks/980-e8e78c716de03dfc.js",
   "./planner/planner-assets/static/chunks/main-app-63bff6c81ff53637.js",
-  "./planner/planner-assets/static/chunks/app/layout-0ef0588c75fcb92b.js",
-  "./planner/planner-assets/static/chunks/app/page-c0120f9005c03fb5.js",
   "./planner/planner-assets/static/chunks/polyfills-42372ed130431b0a.js",
+  "./planner/planner-assets/static/chunks/app/layout-7979c578320cef7b.js",
+  "./planner/planner-assets/static/chunks/app/page-3f7127142c1453dc.js",
 ];
 
 self.addEventListener("install", (event) => {

@@ -24,7 +24,7 @@ test('returning account overlaps read-only calls with verification and consumes 
   requests.push([p,body?.action]);
   if(p==='user'){await auth;return owner?Response.json({id:owner}):Response.json({message:'Denied'},{status:403})}
   if(p==='google-tasks'){
-   if(failRead){failRead=false;return Response.json({message:'Préfetch failed'},{status:503})}
+   if(failRead&&new URL(u).searchParams.get('filter')!=='open'){failRead=false;return Response.json({message:'Préfetch failed'},{status:503})}
    return Response.json({tasks:[{id:'fixture',title:'Synthetic task',dueDate:'2026-12-14'}]});
   }
   if(p==='task-scheduler'&&body){
@@ -46,22 +46,22 @@ test('returning account overlaps read-only calls with verification and consumes 
  b.prime(...dates);const session=b.session();
  await new Promise(r=>setImmediate(r));
  assert.equal(hits('user'),1);
- assert.equal(hits('google-tasks'),1);
+ assert.equal(hits('google-tasks'),2);
  assert.equal(hits('task-scheduler'),1);
  release();assert.equal(await session,true);
  assert.equal((await b.tasks())[0].title,'Synthetic task');await b.calendar(...dates);
- assert.equal(hits('google-tasks'),1);
+ assert.equal(hits('google-tasks'),2);
  assert.equal(requests.filter(([,action])=>action==='search_calendar_events').length,1);
- await b.tasks();assert.equal(hits('google-tasks'),2);
+ await b.tasks();assert.equal(hits('google-tasks'),3);
  b=reset({...recent,expires_at:Date.now()/1000+70});b.prime(...dates);
  await new Promise(r=>setImmediate(r));assert.equal(requests.length,0);
  b=reset(null);b.prime(...dates);assert.equal(await b.session(),false);assert.equal(requests.length,0);
  b=reset(recent,'different-owner');b.prime(...dates);const switched=b.session();release();assert.equal(await switched,true);
  await b.tasks();await b.calendar(...dates);
- assert.equal(hits('google-tasks'),2);
+ assert.equal(hits('google-tasks'),3);
  assert.equal(requests.filter(([,action])=>action==='search_calendar_events').length,2);
  b=reset(recent);failRead=true;b.prime(...dates);const fallback=b.session();release();assert.equal(await fallback,true);
- await b.tasks();assert.equal(hits('google-tasks'),2);
+ await b.tasks();assert.equal(hits('google-tasks'),3);
  b=reset(recent,null);b.prime(...dates);const denied=b.session();release();
  await assert.rejects(denied,/Denied/);
  assert.equal(b.account(),'');
