@@ -1,4 +1,3 @@
-import { TaskCloudClient } from './src/cloud-client.js';
 
 export async function openPlanner(location, client, transientStorage) {
   const query = new URLSearchParams(location.search || '');
@@ -20,5 +19,11 @@ export async function openPlanner(location, client, transientStorage) {
 }
 
 if (typeof document !== 'undefined') {
-  void openPlanner(window.location, new TaskCloudClient(window.TASK_SYNC_CONFIG || {}), window.sessionStorage);
+  const hash = new URLSearchParams(window.location.hash.slice(1));
+  if (hash.has('access_token') || hash.has('refresh_token')) {
+    const { TaskCloudClient } = await import('./src/cloud-client.js');
+    await openPlanner(window.location, new TaskCloudClient(window.TASK_SYNC_CONFIG || {}), window.sessionStorage);
+  } else {
+    await openPlanner(window.location, null, window.sessionStorage);
+  }
 }

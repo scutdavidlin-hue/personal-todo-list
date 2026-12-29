@@ -3,12 +3,17 @@ import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import {createHash} from 'node:crypto';
 
-test('opening preloads just the public bridge, ahead of app scripts',()=>{
+test('opening preloads the public bridge and exactly its static dependencies, ahead of app scripts',()=>{
  const html=readFileSync(new URL('../planner/index.html',import.meta.url),'utf8');
  const filename='cloud-bridge-'+createHash('sha256').update(readFileSync(new URL('../planner/cloud-bridge.mjs',import.meta.url))).digest('hex').slice(0,16)+'.mjs';
  const start='<head><link rel="modulepreload" href="/personal-todo-list/planner/'+filename+'"/>';
  assert.ok(html.includes(start));
- assert.equal((html.match(/rel="modulepreload"/g)||[]).length,1);
+ const deps=['planner/'+filename,'planner/follow-up-core.mjs','planner/goal-periods.mjs',
+  'planner/task-editor-core.mjs','src/calendar-view.js','src/cloud-client.js','src/core.js','src/goals.js'];
+ const links=deps.map(dep=>'<link rel="modulepreload" href="/personal-todo-list/'+dep+'"/>');
+ assert.deepEqual(html.match(/<link rel="modulepreload"[^>]*>/g),links);
+ assert.equal((html.match(/rel="modulepreload"/g)||[]).length,deps.length);
+ for(const dep of deps) assert.ok(readFileSync(new URL('../'+dep,import.meta.url)).length);
 });
 
 test('returning account overlaps read-only calls with verification and consumes each only once',async()=>{

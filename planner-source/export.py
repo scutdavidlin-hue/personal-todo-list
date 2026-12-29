@@ -20,7 +20,9 @@ for p in source.rglob('*'):
         if rel == Path('index.html'):
             # Fetch the public module while Next hydrates; it still initializes after config and before auth.
             preload = ('<link rel="modulepreload" href="/personal-todo-list/planner/'+bridge_name+'"/>').encode()
+            dependencies = b"".join(('<link rel="modulepreload" href="/personal-todo-list/' + dep + '"/>').encode() for dep in ("planner/follow-up-core.mjs","planner/goal-periods.mjs","planner/task-editor-core.mjs","src/calendar-view.js","src/cloud-client.js","src/core.js","src/goals.js"))
             data = data.replace(b'<head>', b'<head>' + preload, 1)
+            data = data.replace(b"</head>", dependencies + b"</head>", 1)
         out.write_bytes(data)
     else:
         shutil.copyfile(p, out)
