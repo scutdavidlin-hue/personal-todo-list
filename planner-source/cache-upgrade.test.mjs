@@ -5,8 +5,8 @@ import {runInNewContext} from 'node:vm';
 
 const sw=readFileSync(new URL('../sw.js',import.meta.url),'utf8');
 const scope='https://fixture.test/personal-todo-list/',origin='https://fixture.test';
-const previous='personal-os-shell-planner-20261230-bundle-2118a49a35d6';
-const oldAsset='planner/planner-assets/static/chunks/app/page-219ecf55e9106f34.js';
+const previous='personal-os-shell-planner-20261230-style-ffaabd47dc8c';
+const oldAsset='planner/planner-assets/static/chunks/app/page-8d6a3c2f29468a1c.js';
 const current=sw.match(/const CACHE_NAME = "([^"]+)"/)[1];
 function fixture(){
   const store=new Map();let network=true,install,activate,handle;

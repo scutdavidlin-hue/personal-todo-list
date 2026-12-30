@@ -129,6 +129,9 @@ export default function Page(){
    selectDate(picked);
    setSpan(local?.dataset.span==='week'?'week':'month');
   }
+  const intent=local?.dataset.startView;
+  if(local)delete local.dataset.startView;
+  if(intent==='tasks'||intent==='goals')mainNav(intent);
   setMounted(true);
  },[]);
  useEffect(()=>{
@@ -589,7 +592,7 @@ export default function Page(){
  const visibleRows=useMemo(()=>groups.map(d=><div key={d} className="date-group"><h2>{d==='goal:open'?'关联待办':d==='goal:done'?'关联已完成':d===today?(showingCompleted?'今天完成':'今天'):d?fmt(d):showingCompleted?'完成时间未记录':'未定日期'}{d===today&&<small>北京时间</small>}</h2>{taskGroups.get(d)?.map(taskRow)}</div>),[groups,taskGroups,today,showingCompleted,busy,pendingToggle,completionCheck,editSave,tasksGoalId,tasksDate,view,goalsById,linkCheck]);
  return <div className={'shell view-'+view}><aside className="rail">
   <div className="brand"><div className="mark live-mark"><img src={ROOT+'paper-motif-v1.png'} alt="" width={44} height={44}/></div><div><strong>Personal OS</strong><small>个人规划工作台</small></div></div>
-  <div className="nav-label">规划空间</div><nav aria-label="主导航">{nav.map(s=><button key={s.id} className={view===s.id?'selected':''} onClick={()=>mainNav(s.id)} aria-current={view===s.id?'page':undefined}><Icon name={s.icon}/><span>{s.label}</span></button>)}</nav>
+  <div className="nav-label">规划空间</div><nav aria-label="主导航">{nav.map(s=><button key={s.id} data-start-view={s.id} className={view===s.id?'selected':''} onClick={()=>mainNav(s.id)} aria-current={view===s.id?'page':undefined}><Icon name={s.icon}/><span>{s.label}</span></button>)}</nav>
   <button className="rail-add" disabled={status!=='ready'||(view==='tasks'&&Boolean(tasksGoalId)&&!scopedGoalCanAdd)} onClick={openTaskDraft}><Icon name="plus" size={19}/> {view==='tasks'&&tasksGoalId?'记目标待办':'记一件事'} <kbd>⌘ K</kbd></button>
   <div className="rail-bottom"><div className="sandbox"><i/>个人规划空间</div><p>Google Calendar · Google Tasks</p></div>
  </aside><div className="workspace">

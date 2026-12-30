@@ -31,11 +31,12 @@ for p in source.rglob('*'):
             preload = ('<link fetchpriority="low" rel="modulepreload" href="/personal-todo-list/planner/'+bridge_name+'"/>').encode()
             # Let render-blocking styles and interactive scripts use the first connections.
             data = data.replace(b'<link rel="preload" as="image" href="/personal-todo-list/planner/paper-motif-v1.png"', b'<link fetchpriority="low" rel="preload" as="image" href="/personal-todo-list/planner/paper-motif-v1.png"', 1)
-            data = data.replace(b'<head>', b'<head>' + preload, 1)
+            data = data.replace(b'<head>', b'<head>' + preload + b'<link rel="preload" as="script" href="/personal-todo-list/runtime-config.js" fetchpriority="high"/>', 1)
             # Preserve full styling before hydration, but let the calendar paint without a CSS round trip.
             sheet = re.search(rb'<link rel="stylesheet" href="/personal-todo-list/planner/planner-assets/([^"]+)" data-precedence="next"/>',data)
             assert sheet and data.count(b'</dialog></div>') == 1
             css = subprocess.check_output(['node',here/'critical.cjs','-',source/'_next'/sheet[1].decode()],input=data)
+            css += b'.calendar-layout{font-family:"PingFang SC" ,"Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif}'
             assert css and b'</style' not in css.lower()
             preload_css = sheet[0].replace(b'rel="stylesheet"',b'rel="preload" as="style"').replace(b' data-precedence="next"',b'')
             data = data.replace(sheet[0],preload_css+b'<style>'+css+b'</style>',1)

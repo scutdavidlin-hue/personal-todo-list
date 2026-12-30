@@ -2,6 +2,19 @@
 const host=document.getElementById('local-calendar');
 if(!host)return;
 const today=beijingToday(Date.now());
+function prepareReads(){
+ if(!host.isConnected||document.prerendering)return;
+ const path=document.head.querySelector('link[rel~=modulepreload][href^="/personal-todo-list/planner/cloud-bridge-"]')?.getAttribute('href');
+ if(!/^\/personal-todo-list\/planner\/cloud-bridge-[0-9a-f]{16}\.mjs$/.test(path||''))return;
+ import(path).then(mod=>{
+  if(!host.isConnected)return;
+  const first=today.slice(0,7)+'-01';
+  const last=iso(Date.UTC(+first.slice(0,4),+first.slice(5,7),0));
+  mod.preparePlannerReads(monday(first),step(monday(last),6),true);
+ }).catch(()=>{});
+}
+if(window.TASK_SYNC_CONFIG)prepareReads();
+else document.getElementById('planner-config')?.addEventListener('load',prepareReads,{once:true});
 const iso=ms=>new Date(ms).toISOString().slice(0,10);
 const step=(date,n)=>iso(Date.parse(date+'T00:00:00Z')+n*86400000);
 const monday=d=>step(d,-((new Date(d+'T00:00:00Z').getUTCDay()+6)%7));
@@ -22,9 +35,20 @@ tabs.setAttribute('aria-label','日历视图');
 const actions=new WeakMap();
 function handle(e){
  const b=e.target.closest?.('button');
+ // Keep the last navigation choice until the application takes over.
+ const view=b?.dataset.startView;
+ if(host.isConnected&&b?.matches('nav[aria-label="主导航"] button')&&
+    (view==='calendar'||view==='tasks'||view==='goals')){
+  e.stopPropagation();
+  host.dataset.startView=view;
+  focus.querySelector('p').textContent=view==='tasks'?'正在打开任务…':view==='goals'?'正在打开长期目标…':'正在连接，任务与日程尚未同步';
+  return;
+ }
  const fn=actions.get(b);
  if(!fn||!host.contains(b))return;
  e.stopPropagation();
+ delete host.dataset.startView;
+ focus.querySelector('p').textContent='正在连接，任务与日程尚未同步';
  fn();
 }
 function action(parent,cls,text,name,fn){

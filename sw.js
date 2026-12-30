@@ -1,6 +1,6 @@
-const CACHE_NAME = "personal-os-shell-planner-20261230-style-ffaabd47dc8c";
+const CACHE_NAME = "personal-os-shell-planner-20261230-preview-d3fad3c6ffbf";
 // Keep exactly the previously published shell for still-open old clients.
-const PREVIOUS_CACHE_NAME = "personal-os-shell-planner-20261230-bundle-2118a49a35d6";
+const PREVIOUS_CACHE_NAME = "personal-os-shell-planner-20261230-style-ffaabd47dc8c";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -14,7 +14,7 @@ const APP_SHELL = [
   "./src/goals.js",
   "./src/calendar-view.js",
   "./planner/cloud-bridge.mjs",
-  "./planner/cloud-bridge-30989e5e1409ab7a.mjs",
+  "./planner/cloud-bridge-d91c55ded5dd45e0.mjs",
   "./planner/icon-192-2d-v1.png",
   "./planner/icon-512-2d-v1.png",
   "./planner/apple-touch-2d-v1.png",
@@ -29,7 +29,7 @@ const APP_SHELL = [
   "./planner/planner-assets/static/chunks/9434774d-c803376b19b6db96.js",
   "./planner/planner-assets/static/chunks/202-5e09df9f01ab821a.js",
   "./planner/planner-assets/static/chunks/main-app-133ac36c8fb7cc7c.js",
-  "./planner/planner-assets/static/chunks/app/page-8d6a3c2f29468a1c.js",
+  "./planner/planner-assets/static/chunks/app/page-053c5373b62377f8.js",
   "./planner/planner-assets/static/chunks/polyfills-42372ed130431b0a.js",
 ];
 

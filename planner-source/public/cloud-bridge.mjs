@@ -24,7 +24,22 @@ function goalView(g){
 function readStars(id){
  try{return JSON.parse(localStorage.getItem('personal-os-planner-stars-v1:'+id)||'{}')}catch{return {}}
 }
+// Single handoff per page. Only prime existing-token reads. Session is verified by the app.
+let prepared,claimed=false;
+export function preparePlannerReads(from,to,previewOpen=false){
+ if(claimed||prepared||!window.TASK_SYNC_CONFIG)return;
+ const config=window.TASK_SYNC_CONFIG;
+ const bridge=makeBridge(true,previewOpen);
+ bridge.prime(from,to);
+ prepared={config,bridge};
+}
 export function createPlannerBridge(){
+ claimed=true;
+ const previous=prepared;
+ prepared=null;
+ return previous&&previous.config===window.TASK_SYNC_CONFIG?previous.bridge:makeBridge();
+}
+function makeBridge(verifyEarly=false,previewOpen=false){
  const client=requireConfig();
  let owner='', opening=null, historyCap=null;
  const isCap=e=>e?.code==='TASK_LIST_TRUNCATED';
@@ -40,7 +55,12 @@ export function createPlannerBridge(){
   read.accessToken=async()=>saved.access_token;
   const request=read.authenticatedRequest.bind(read);
   read.authenticatedRequest=(path,init)=>request(path,init,{retry:false});
-  opening={user:saved.user.id,token:saved.access_token,range:from+'/'+to,
+  // Keep speculative identity read-only. Only the normal session gate can adopt it.
+  const identity=verifyEarly?read.authenticatedRequest('/auth/v1/user',{method:'GET'}).catch(()=>null):null;
+  // The Planner always loads open rows and history on first render.
+  // Start the shorter read now, and let takeOpening validate it before display.
+  const preview=previewOpen?read.listOpenTasks().catch(()=>null):null;
+  opening={identity,preview,user:saved.user.id,token:saved.access_token,range:from+'/'+to,
    tasks:read.getTasks().catch(error=>isCap(error)?{capError:error}:null), calendar:readCalendar(read,from,to).catch(()=>null)};
  }
  async function takeOpening(key,range){
@@ -58,7 +78,23 @@ export function createPlannerBridge(){
  async function session(){
   if(!client.session()?.access_token)return false;
   try {
-   const u=await client.getUser();
+   const first=opening;
+   let u;
+   if(first?.identity){
+    const pending=first.identity;
+    first.identity=null;
+    const verified=await pending;
+    const current=client.session();
+    if(current?.access_token!==first.token||current?.user?.id!==first.user){
+     opening=null;
+     return false;
+    }
+    if(verified?.id===first.user&&Number(current.expires_at)>Date.now()/1000+90){
+     client.saveSession({...current,user:verified});
+     u=verified;
+    }
+   }
+   if(!u)u=await client.getUser();
    owner=u?.id||'';
    if(!owner)opening=null;
    return !!owner;
@@ -78,7 +114,9 @@ export function createPlannerBridge(){
   const openingOwner=owner;
   const sameOwner=()=>Boolean(openingOwner&&owner===openingOwner&&client.session()?.user?.id===openingOwner);
   const preview=(typeof onOpen==='function'||(allowPartial&&capped()))&&sameOwner()
-   ?client.listOpenTasks().then(rows=>{
+   ?(opening?.preview
+      ?takeOpening('preview').then(rows=>rows??client.listOpenTasks())
+      :client.listOpenTasks()).then(rows=>{
       if(!fullSettled&&sameOwner()&&typeof onOpen==='function')onOpen(taskRows(rows.filter(t=>!t.done),[],{}));
       return rows;
     }):null;
