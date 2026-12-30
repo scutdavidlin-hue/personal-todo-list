@@ -1,6 +1,6 @@
-const CACHE_NAME = "personal-os-shell-planner-20261230-async-8c46948978cc";
+const CACHE_NAME = "personal-os-shell-planner-20261230-calendar-29e9ee632d38";
 // Keep exactly the previously published shell for still-open old clients.
-const PREVIOUS_CACHE_NAME = "personal-os-shell-planner-20261229-warm-resume-0f9e6e078a2a";
+const PREVIOUS_CACHE_NAME = "personal-os-shell-planner-20261230-async-8c46948978cc";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -25,11 +25,11 @@ const APP_SHELL = [
   "./planner/follow-up-core.mjs",
   "./planner/goal-periods.mjs",
   "./planner/planner-assets/static/css/00098e0a869495ea.css",
-  "./planner/planner-assets/static/chunks/webpack-2f7276e52d2e3215.js",
-  "./planner/planner-assets/static/chunks/4bd1b696-92152b0f5947070d.js",
-  "./planner/planner-assets/static/chunks/794-3bebb44fc87ca728.js",
-  "./planner/planner-assets/static/chunks/main-app-4172b6d01be992a6.js",
-  "./planner/planner-assets/static/chunks/app/page-afb7f63c85b4c468.js",
+  "./planner/planner-assets/static/chunks/webpack-ea2f686e12599a2b.js",
+  "./planner/planner-assets/static/chunks/9434774d-c803376b19b6db96.js",
+  "./planner/planner-assets/static/chunks/202-5e09df9f01ab821a.js",
+  "./planner/planner-assets/static/chunks/main-app-133ac36c8fb7cc7c.js",
+  "./planner/planner-assets/static/chunks/app/page-219ecf55e9106f34.js",
   "./planner/planner-assets/static/chunks/polyfills-42372ed130431b0a.js",
 ];
 
@@ -77,7 +77,9 @@ self.addEventListener("fetch", (event) => {
 
   // Fingerprinted Next assets and exact bridge URL are immutable; stable bridge/config stay network-first.
   const fingerprintedBridge = /^\/personal-todo-list\/planner\/cloud-bridge-[a-f0-9]{16}\.mjs$/.test(url.pathname);
-  if (fingerprintedBridge || (url.pathname.includes("/planner/planner-assets/static/") &&
+  // Next also names stylesheets with a bare content hash. Keep mutable CSS network-first.
+  const hashedStyle = /^\/personal-todo-list\/planner\/planner-assets\/static\/css\/[a-f0-9]{16,}\.css$/i.test(url.pathname);
+  if (hashedStyle || fingerprintedBridge || (url.pathname.includes("/planner/planner-assets/static/") &&
       /-[a-f0-9]{12,}\.(?:js|css)$/i.test(url.pathname))) {
     event.respondWith(caches.open(CACHE_NAME).then(async (cache) => {
       const hit = await cache.match(request);

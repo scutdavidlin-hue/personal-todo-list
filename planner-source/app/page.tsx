@@ -122,8 +122,16 @@ export default function Page(){
  const goalSummaries=useMemo(()=>new Map(goals.map(g=>[g.id,goalTaskSummary(g.id,goalIndex,taskState,goalRelationUncertain(g.id,{tasks,newSave,editSave,followUpSave,completionCheck,pendingToggle,linkCheck}))])),[goals,goalIndex,taskState,tasks,newSave,editSave,followUpSave,completionCheck,pendingToggle,linkCheck]);
  const scopedGoal=goalsById.get(tasksGoalId),scopeSummary=goalSummaries.get(tasksGoalId);
  const scopedGoalCanAdd=Boolean(scopedGoal&&!['Completed','Archived'].includes(scopedGoal.status||'')&&scopeSummary?.settled&&!newSave&&!followUpSave&&!linkCheck);
- useEffect(()=>{
+ useLayoutEffect(()=>{
+  const local=document.getElementById('local-calendar');
+  const picked=local?.dataset.date;
+  if(picked&&/^\d{4}-\d{2}-\d{2}$/.test(picked)){
+   selectDate(picked);
+   setSpan(local?.dataset.span==='week'?'week':'month');
+  }
   setMounted(true);
+ },[]);
+ useEffect(()=>{
   if('serviceWorker' in navigator)void navigator.serviceWorker.register('/personal-todo-list/sw.js',{updateViaCache:'none'}).catch(()=>{});
   const url=new URL(window.location.href);
   const legacyChannelAnchor=url.hash==='#channels';
@@ -230,6 +238,7 @@ export default function Page(){
  const from=plus(dateStart,-mondayShift(dateStart));
  const to=plus(from,Math.ceil((mondayShift(dateStart)+monthLength)/7)*7-1);
  const initialRange=useRef({from,to});
+ useLayoutEffect(()=>{if(mounted)initialRange.current={from,to}},[mounted,from,to]);
  useEffect(()=>{
   try{const params=new URLSearchParams(window.location.hash.slice(1));if(params.size===1&&params.has('pos-reminders')){const titles=readShortReminderImport(params.get('pos-reminders'));if(titles){window.sessionStorage.setItem(ROUTINE_IMPORT_KEY,JSON.stringify(titles));window.history.replaceState(null,'',window.location.pathname+window.location.search)}}}catch{}
  },[]);
@@ -595,14 +604,7 @@ export default function Page(){
    {status==='ready'&&bridge.current?.account()&&<DailyRoutine key={bridge.current.account()} account={bridge.current.account()} date={today}/>}
   </section>:<div className="heading planner-heading live-heading"><div><div className="eyebrow"><i aria-hidden="true"/> {view==='tasks'?'和时间做朋友':'给长远留一页'}</div><h1>{titles[view]}</h1><p>{desc[view]}</p></div><div className="hero-art"><svg className="header-logo" viewBox="0 0 100 100" aria-hidden="true"><path fill="#fff1d5" d="M50 8a42 42 0 0 0-38 36Q35 36 50 50Zm0 42L92 38A42 42 0 0 1 50 92ZM8 52A42 42 0 0 0 40 92Q35 69 50 50Z"/><circle cx="77" cy="22" r="8" fill="#ffc14c"/></svg></div></div>}
 
-  {!mounted&&<div className="calendar-layout entry-preview" aria-busy="true">
-   <section className="calendar-card" aria-label="日历准备中">
-    <div className="calendar-toolbar"><div><span className="cal-kicker">规划视图</span><h2>日历</h2></div></div>
-    <div className="calendar-grid weekday" aria-hidden="true">{['一','二','三','四','五','六','日'].map(d=><span key={d}>周{d}</span>)}</div>
-    <div className="calendar-grid dates entry-placeholders" aria-hidden="true">{Array.from({length:35},(_,i)=><span key={i}/>)}</div>
-   </section>
-
-  </div>}
+  {!mounted&&<div id="local-calendar" className="calendar-layout" suppressHydrationWarning dangerouslySetInnerHTML={{__html:'<!--local-calendar-->'}}/>}
   {(status==='login'||status==='error')&&<section className="auth-card"><h2>{status==='error'?'暂未连接到工作台':'登录后查看你的日历和任务'}</h2><p>{fault||(status==='login'?'请使用原有的 Google 账号。':'先检查网络，再试一次。')}</p>{status==='login'?<button className="primary" onClick={reconnect}>使用原有 Google 登录</button>:<button className="primary" onClick={()=>window.location.reload()}>重试连接</button>}</section>}
   {status==='ready'&&<div className="sync-strip" data-settled={taskState==='任务已同步'&&calState==='Google Calendar 已同步'} role="status"><span>{taskState}</span>{view==='calendar'&&<span>{calState}</span>}<button className="textbtn" disabled={busy} onClick={()=>requestRefresh()}>刷新</button></div>}
   {canSeeLayout&&<div className="calendar-layout" hidden={view!=='calendar'}>

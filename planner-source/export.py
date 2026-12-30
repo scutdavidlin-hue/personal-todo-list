@@ -18,6 +18,12 @@ for p in source.rglob('*'):
     if p.suffix in {'.html','.js','.css','.txt','.json'}:
         data = p.read_bytes().replace(b'/_next/', b'/planner-assets/')
         if rel == Path('index.html'):
+            # Only reviewed local source goes into this inline script, never account data.
+            here = Path(__file__).resolve().parent
+            modules = ['app/calendar-days.mjs', 'app/planner-date.mjs', 'early-calendar.js']
+            js = '\n'.join((here/name).read_text().replace('export function ', 'function ') for name in modules)
+            assert '</script' not in js.lower() and data.count(b'<!--local-calendar-->') == 1
+            data = data.replace(b'<!--local-calendar-->', ('<script>(()=>{\n'+js+'\n})()</script>').encode(), 1)
             # Fetch the public module while Next hydrates; it still initializes after config and before auth.
             preload = ('<link fetchpriority="low" rel="modulepreload" href="/personal-todo-list/planner/'+bridge_name+'"/>').encode()
             dependencies = b"".join(('<link fetchpriority="low" rel="modulepreload" href="/personal-todo-list/' + dep + '"/>').encode() for dep in ("planner/follow-up-core.mjs","planner/goal-periods.mjs","planner/task-editor-core.mjs","src/calendar-view.js","src/cloud-client.js","src/core.js","src/goals.js"))

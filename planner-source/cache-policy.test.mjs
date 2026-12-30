@@ -32,6 +32,17 @@ test('shell precaches its exported assets and serves cached fingerprinted JS wit
  assert.equal(await (await load(bridge)).text(),'2');
  assert.equal(await (await load(bridge)).text(),'2');
  assert.equal(hits,2);
+ const styles=[...html.matchAll(/href="(\/personal-todo-list\/planner\/planner-assets\/static\/css\/[a-f0-9]+\.css)"/g)];
+ assert.ok(styles.length>0);
+ for(const [,path] of styles){
+  const before=hits;
+  const first=await (await load(path)).text();
+  assert.equal(await (await load(path)).text(),first);
+  assert.equal(hits,before+1);
+ }
+ for(const path of ['/personal-todo-list/planner/planner-assets/static/css/site.css','/personal-todo-list/planner/planner-assets/static/css/abcd.css']){
+  assert.notEqual(await (await load(path)).text(),await (await load(path)).text());
+ }
  for(const path of ['/personal-todo-list/planner/cloud-bridge.mjs','/personal-todo-list/runtime-config.js']){
   assert.notEqual(await (await load(path)).text(),await (await load(path)).text());
  }
