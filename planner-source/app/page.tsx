@@ -237,10 +237,21 @@ export default function Page(){
   let valid=true;
   const load=async()=>{
    const configReady=async()=>{
-    for(let attempt=0;attempt<20;attempt++){
-     if((window as Window & {TASK_SYNC_CONFIG?:unknown}).TASK_SYNC_CONFIG)return;
-     await new Promise(r=>setTimeout(r,120));
-    }
+    // Render the local calendar immediately. Never start a provider call before config.
+    if((window as Window & {TASK_SYNC_CONFIG?:unknown}).TASK_SYNC_CONFIG)return;
+    const script=document.getElementById('planner-config');
+    if(!script||document.readyState==='complete')return;
+    await new Promise<void>(resolve=>{
+     const finish=()=>{
+      clearTimeout(timer);
+      script.removeEventListener('load',finish);
+      script.removeEventListener('error',finish);
+      resolve();
+     };
+     const timer=setTimeout(finish,10000);
+     script.addEventListener('load',finish);
+     script.addEventListener('error',finish);
+    });
    };
    const [mod]=await Promise.all([loadPlannerModule(),configReady()]);
    if(!valid)return;
