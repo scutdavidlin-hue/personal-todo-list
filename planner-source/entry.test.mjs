@@ -18,3 +18,17 @@ assert.equal(manifests[0].id,'./');
 assert.match(manifests[0].start_url,/planner\/$/);
 assert.match(manifests[1].start_url,/planner\/$/);
 console.log('PASS: old install ID retained; both manifests open Planner; standard, successful and failed auth redirects tested');
+
+// Keep the only inline redirect pinned by CSP and leave all callback handling to openPlanner.
+const { readFile } = await import('node:fs/promises');
+const { createHash } = await import('node:crypto');
+const { runInNewContext } = await import('node:vm');
+const entry = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+const snippet = entry.match(/<script>([^<]+)<\/script>/)[1];
+const digest = createHash('sha256').update(snippet).digest('base64');
+assert.ok(entry.includes("script-src 'self' 'sha256-" + digest + "';"));
+for (const [search, hash] of [['',''], ['?code=x',''], ['?error=x',''], ['','#error=x'], ['','#access_token=x'], ['','#refresh_token=x'], ['?other',''], ['','#other']]) {
+  const redirects = [];
+  runInNewContext(snippet, {location: {search, hash, replace: url => redirects.push(url)}});
+  assert.deepEqual(redirects, search || hash ? [] : ['./planner/']);
+}
