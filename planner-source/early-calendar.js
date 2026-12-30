@@ -1,7 +1,7 @@
 // Runs only in the exported public shell. No account, storage or provider access.
 const host=document.getElementById('local-calendar');
 if(!host)return;
-const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+const today=beijingToday(Date.now());
 const iso=ms=>new Date(ms).toISOString().slice(0,10);
 const step=(date,n)=>iso(Date.parse(date+'T00:00:00Z')+n*86400000);
 const monday=d=>step(d,-((new Date(d+'T00:00:00Z').getUTCDay()+6)%7));

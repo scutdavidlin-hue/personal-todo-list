@@ -6,8 +6,15 @@ const file=p=>readFileSync(new URL(p,import.meta.url));
 test('immutable bridge, stable old-client URL, preload and source hash match exactly',()=>{
  const canonical=file('./public/cloud-bridge.mjs'),stable=file('../planner/cloud-bridge.mjs');
  assert.deepEqual(canonical,stable);
- const name='cloud-bridge-'+createHash('sha256').update(canonical).digest('hex').slice(0,16)+'.mjs';
- assert.deepEqual(file('../planner/'+name),canonical);
+ const name=file('./app/bridge-version.ts').toString().match(/cloud-bridge-[a-f0-9]{16}\.mjs/)[0];
+ const bytes=file('../planner/'+name);
+ const digest=data=>createHash('sha256').update(data).digest('hex');
+ assert.equal(name,'cloud-bridge-'+digest(bytes).slice(0,16)+'.mjs');
+ const inputs=['../src/calendar-view.js','../src/cloud-client.js','../src/core.js','../src/goals.js',
+  'public/cloud-bridge.mjs','public/follow-up-core.mjs','public/goal-periods.mjs','public/task-editor-core.mjs'];
+ const stamp=inputs.map(path=>[path,digest(file(path))]);
+ assert.equal(bytes.toString().split('\n')[0],'// source digests '+JSON.stringify(stamp));
+ assert.doesNotMatch(bytes.toString(),/\bimport\s*[(\x22'{*]/);
  assert.match(file('./app/bridge-version.ts').toString(),new RegExp(name.replace('.','\\.')));
  assert.match(file('../planner/index.html').toString(),new RegExp('modulepreload[^>]*'+name.replace('.','\\.')));
  assert.ok(file('../sw.js').toString().includes('./planner/'+name));
