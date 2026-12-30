@@ -1,6 +1,6 @@
-const CACHE_NAME = "personal-os-shell-planner-20261230-bundle-2118a49a35d6";
+const CACHE_NAME = "personal-os-shell-planner-20261230-style-ffaabd47dc8c";
 // Keep exactly the previously published shell for still-open old clients.
-const PREVIOUS_CACHE_NAME = "personal-os-shell-planner-20261230-calendar-29e9ee632d38";
+const PREVIOUS_CACHE_NAME = "personal-os-shell-planner-20261230-bundle-2118a49a35d6";
 const APP_SHELL = [
   "./",
   "./index.html",

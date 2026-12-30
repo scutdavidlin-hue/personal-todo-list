@@ -13,7 +13,7 @@ test('shell precaches its exported assets and serves cached fingerprinted JS wit
  let hits=0,handler;
  const scope='https://fixture.test';
  const saved=new Map(), cache={
-  match:async req=>saved.get(typeof req==='string'?req:req.url),
+  match:async req=>saved.get(typeof req==='string'?req:req.url)?.clone(),
   put:async(req,r)=>saved.set(req.url,r)
  };
  runInNewContext(sw,{URL,self:{registration:{scope:scope+"/personal-todo-list/"},location:{origin:scope},addEventListener:(key,fn)=>{if(key==='fetch')handler=fn}},
@@ -34,11 +34,13 @@ test('shell precaches its exported assets and serves cached fingerprinted JS wit
  assert.equal(hits,2);
  const styles=[...html.matchAll(/href="(\/personal-todo-list\/planner\/planner-assets\/static\/css\/[a-f0-9]+\.css)"/g)];
  assert.ok(styles.length>0);
+ const seenStyles=new Set();
  for(const [,path] of styles){
   const before=hits;
   const first=await (await load(path)).text();
   assert.equal(await (await load(path)).text(),first);
-  assert.equal(hits,before+1);
+  assert.equal(hits,before+(seenStyles.has(path)?0:1));
+  seenStyles.add(path);
  }
  for(const path of ['/personal-todo-list/planner/planner-assets/static/css/site.css','/personal-todo-list/planner/planner-assets/static/css/abcd.css']){
   assert.notEqual(await (await load(path)).text(),await (await load(path)).text());

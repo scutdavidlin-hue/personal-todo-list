@@ -1,5 +1,5 @@
 """Stage Next's static export under a Pages/Jekyll-compatible asset path."""
-import shutil, sys, hashlib, re
+import subprocess, shutil, sys, hashlib, re
 from pathlib import Path
 source = Path(sys.argv[1]).resolve()
 target = Path(sys.argv[2]).resolve()
@@ -32,6 +32,14 @@ for p in source.rglob('*'):
             # Let render-blocking styles and interactive scripts use the first connections.
             data = data.replace(b'<link rel="preload" as="image" href="/personal-todo-list/planner/paper-motif-v1.png"', b'<link fetchpriority="low" rel="preload" as="image" href="/personal-todo-list/planner/paper-motif-v1.png"', 1)
             data = data.replace(b'<head>', b'<head>' + preload, 1)
+            # Preserve full styling before hydration, but let the calendar paint without a CSS round trip.
+            sheet = re.search(rb'<link rel="stylesheet" href="/personal-todo-list/planner/planner-assets/([^"]+)" data-precedence="next"/>',data)
+            assert sheet and data.count(b'</dialog></div>') == 1
+            css = subprocess.check_output(['node',here/'critical.cjs','-',source/'_next'/sheet[1].decode()],input=data)
+            assert css and b'</style' not in css.lower()
+            preload_css = sheet[0].replace(b'rel="stylesheet"',b'rel="preload" as="style"').replace(b' data-precedence="next"',b'')
+            data = data.replace(sheet[0],preload_css+b'<style>'+css+b'</style>',1)
+            data = data.replace(b'</dialog></div>',b'</dialog></div>'+sheet[0],1)
         out.write_bytes(data)
     else:
         shutil.copyfile(p, out)

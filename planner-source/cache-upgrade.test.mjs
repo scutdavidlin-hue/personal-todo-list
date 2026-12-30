@@ -5,7 +5,7 @@ import {runInNewContext} from 'node:vm';
 
 const sw=readFileSync(new URL('../sw.js',import.meta.url),'utf8');
 const scope='https://fixture.test/personal-todo-list/',origin='https://fixture.test';
-const previous='personal-os-shell-planner-20261230-calendar-29e9ee632d38';
+const previous='personal-os-shell-planner-20261230-bundle-2118a49a35d6';
 const oldAsset='planner/planner-assets/static/chunks/app/page-219ecf55e9106f34.js';
 const current=sw.match(/const CACHE_NAME = "([^"]+)"/)[1];
 function fixture(){
